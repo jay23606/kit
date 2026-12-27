@@ -21,21 +21,36 @@ function Feed() {
   return null;
 }
 
+// No options at all: the default kinds and relays are new arrays on each render.
+function BareFeed() {
+  useNostrEvents();
+  return null;
+}
+
+async function renderAndCountLoads(component: () => null): Promise<number> {
+  fetchEvents.mockClear();
+  const container = document.createElement('div');
+  const root = createRoot(container);
+
+  await act(async () => {
+    root.render(createElement(component));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+
+  const loads = fetchEvents.mock.calls.length;
+
+  await act(async () => {
+    root.unmount();
+  });
+  return loads;
+}
+
 describe('useNostrEvents', () => {
   it('loads once when kinds and authors are inline lists', async () => {
-    fetchEvents.mockClear();
-    const container = document.createElement('div');
-    const root = createRoot(container);
+    expect(await renderAndCountLoads(Feed)).toBe(1);
+  });
 
-    await act(async () => {
-      root.render(createElement(Feed));
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    });
-
-    expect(fetchEvents).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      root.unmount();
-    });
+  it('loads once when called with no options', async () => {
+    expect(await renderAndCountLoads(BareFeed)).toBe(1);
   });
 });
