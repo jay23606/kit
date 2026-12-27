@@ -3,6 +3,10 @@
 Publishing and reading stufftr posts without a UI: what `StrPost` (`<str-post>`), `<str-post-feed>` (`@stufftr/web`) and the React wrappers build on, for an app that brings its own UI.
 No Lit, no React, no DOM: a test checks every module.
 
+```bash
+npm install @stufftr/posts
+```
+
 It builds on `@stufftr/manifest` (manifests, update-comment rules), `@stufftr/core` (events, comment rules), `@stufftr/signer` (signing, relays) and `@stufftr/plugins` (the fields' plugins and their publish hooks).
 
 ```typescript
@@ -21,6 +25,19 @@ const { events } = await publishWithHooks({
 ```
 
 ## Publishing
+
+<!-- #region publish-post -->
+```ts
+import { publishPost } from "@stufftr/posts";
+
+const outcome = await publishPost({ post, values: { text: "Great place!", rating: 4 } });
+if ("refused" in outcome) {
+  console.warn(outcome.refused.errors); // by field id
+} else {
+  console.log(outcome.events);
+}
+```
+<!-- #endregion publish-post -->
 
 | Export | Does |
 | --- | --- |
@@ -75,7 +92,7 @@ A post of a manifest's body (`StrPost`, #695), read as the loader gives it (`loa
 | --- | --- |
 | `asksForSomething(query)` | Whether a feed has any filter set |
 | `buildFeedFilters(query)`, `buildFetchFilter`, `buildFetchFilters`, `parseFilterTags`, `FeedQuery` | Relay filters for a feed (authors, kinds, tags, …; `linkFilters`: one filter per kind of link, from `listLinkFilters`) |
-| `hostLinks(events)` | What posts linking events link: `{ addresses, ids, links }` (every version's address, the ids of those without one, `i` values; a country's `iso3166:` only on an event without a `g` geohash, so posts at a place or in a city aren't linked by their country) |
+| `hostLinks(events)` | What posts linking events link: `{ addresses, ids, links }` (every version's address, the ids of those without one, `i` values; a country's ids only on an event about it, not on one at a place or in a city, or on a musician's page that names their country: `subjectIds` of `@stufftr/core/nostr/nip73`) |
 | `newestItems(events)` | The newest version of each post: per address, and per d-tag for wiki pages; newest first |
 | `hostEventOf(events)` | An entity page's `/host/event` for lists drawn on it: `{ address, id, links }` of the viewed event's versions (its addresses, ids and `i` values) |
 | `loadPageNames(links, { relays?, onNames? })` | Pages' names by address (or event id), from their titles without the type in brackets; names from the d-tags at once (`onNames`) until the pages arrive (the pages "Add" offers, #698) |
@@ -101,15 +118,17 @@ With `@stufftr/local`; the outbox is passed in (in a browser `browserOutbox()` o
 
 | Function | What it does |
 | --- | --- |
-| `queuePost(outbox, formData, pubkey, publish, { sendAt?, signLater? })` | Publishes, or queues the post: when the form uses files that upload later (`deferredUploadsIn`) or `sendAt` is later. Files with a final URL (Blossom): the publish is captured, hooks included, and queued signed. Files without one: the form is queued unsigned with `signLater` (`{ manifest, options, output?, relays }`). Returns `{ published, queued? }`; the caller runs the item |
+| `queuePost(outbox, formData, pubkey, publish, { sendAt?, signLater?, space? })` | Publishes, or queues the post: when the form uses files that upload later (`deferredUploadsIn`) or `sendAt` is later. Files with a final URL (Blossom): the publish is captured, hooks included, and queued signed. Files without one: the form is queued unsigned with `signLater` (`{ manifest, options, output?, relays }`). With `space` (a private space's id) always unsigned: it goes there, its files encrypted. Returns `{ published, queued? }`; the caller runs the item |
 | `signQueuedPost(item, { ensurePlugins?, messages? })` | The outbox's `sign` job: builds a sign-later post with its uploaded URLs as `publishPost` would (`buildPostEvents`, `checkPostEvents`: its templates and its `output` included), publish hooks included, and signs it; throws when a check refuses it (the signer must be the item's author) |
-| `saveDraftItem(outbox, { pubkey, manifest, formData, dTag?, draftId? })` | Saves a form as a draft, unsigned, with its photos to upload later |
-| `draftForComposer(outbox, item)` | A draft's `manifest` or `manifestRef`, `prefill`, `dTag` and `draftId` for a composer; its photos deferred again. `missingFiles`: photos that are on another device (a draft synced from there); they're noted (`missingUploadsIn`), so the composer refuses to publish while the form still uses them |
+| `saveDraftItem(outbox, { pubkey, manifest, formData, dTag?, space?, aiDraft?, draftId? })` | Saves a form as a draft, unsigned, with its photos to upload later, and where it goes (`space`: a private space's id, `''` for everyone) |
+| `draftForComposer(outbox, item)` | A draft's `manifest` or `manifestRef`, `prefill`, `dTag`, `space` (when saved with one), `aiDraft` and `draftId` for a composer; its photos deferred again. `missingFiles`: photos that are on another device (a draft synced from there); they're noted (`missingUploadsIn`), so the composer refuses to publish while the form still uses them |
+| `unencryptedFilesIn(values)` | The photos and files a post links that anyone with their address can open, for a warning before it goes to a private space |
+| `withoutFile(values, url)` | The values without a file: out of texts and lists |
 | `draftTitle(formData)` | A draft's name: the form's first text |
 
 ## Advanced mode (`/browser`)
 
-In normal mode a manifest may only publish the allowed kinds, and no `d` tag of its own on kind 30078 (`kindPolicy` of `@stufftr/manifest`, MANIFEST.md).
+In normal mode a manifest may only publish the allowed kinds, and no `d` tag of its own on kind 30078 (`kindPolicy` of `@stufftr/manifest`, [the manifest reference](https://stufftr.org/kit/docs/reference/manifest)).
 Advanced mode lifts both.
 It is a setting of the device, so every post on the site follows it (`StrPost` reads it when it publishes):
 
@@ -126,6 +145,10 @@ Without `localStorage` it is off.
 A switch for it warns before turning it on: a manifest could then replace the profile, follow or relay list, or delete posts.
 `DEFAULT_ADVANCED_MODE_MESSAGES` (main entry, `AdvancedModeMessages`) has the switch's label, that warning, its buttons and the line shown while it is on.
 
+`shownUrl(url)`, also in `/browser`, gives the address to draw a photo or video from: its own, or undefined for a file that has to be loaded first (kept on the device in test mode, or encrypted with the key its URL carries), which `loadShownUrl(url, author?)` does.
+
+`openDraft(item)`, also in `/browser`, gives what a composer needs to edit a draft of the browser's outbox.
+
 ## Post presets
 
 A post's setup saved under a name, picked e.g. when something is shared into the app: its post type (`manifest`: a published one's `address`, a built-in `id`, or `json` never published: a post type as written, an envelope with its body; a flat manifest has nothing to draw and isn't a valid preset) and `StrPost`'s properties (`composer`, by property name): `prefill` (the values filled in first: hashtags, links, a venue), `readonlyFields` (fixed fields), `hideFields` (hidden fields: not drawn, their `prefill` still published), `hideParts`, `relays`, `extraTags`, `uploadLater`, `drafts`…
@@ -139,7 +162,7 @@ Kept in a `SettingsStore` of `@stufftr/local`, one setting per preset (`PRESET_P
 | `validatePreset(value)` | A preset as kept or from another device, or why not (`Result`) |
 | `presetHiddenRequired(postType, composer)` | The required fields a preset hides with no value, by label: the setup's mistake, said where it is made (the rule is `hiddenRequiredFields` of `@stufftr/manifest/hiddenRequired`, which `StrPost` refuses to publish with; Q22 on #698) |
 | `presetFromForm(name, formData, { manifest?, composer?, skip? })` | "Save as preset": the form's values as `prefill`, without the empty ones and those in `skip` (what was shared), with the other attributes in `composer` |
-| `sharedFormData(manifest, { text?, url? })` | Shared content as form values: in the fields whose `sources` say `share: 'text'` / `'url'` ([MANIFEST.md](../../MANIFEST.md#fields)); without one, the text (and the link) in `content` |
+| `sharedFormData(manifest, { text?, url? })` | Shared content as form values: in the fields whose `sources` say `share: 'text'` / `'url'` ([Manifest reference](https://stufftr.org/kit/docs/reference/manifest#fields)); without one, the text (and the link) in `content` |
 | `presetFormData(preset, shared?, edits?)` | A form's start: the preset's `prefill`, then the shared content, then the user's edits (empty ones don't override) |
 | `settingsPresetStore(settings)` | A `PresetStore`: `list`, `get`, `put`, `remove`, `last`/`setLast` (the one used last), `subscribe`. On `localStorageSettings()` they stay on the device; on `startEvolustrSync().settings` with `presetSyncPart(label?)` in its `parts` they sync |
 

@@ -10,7 +10,7 @@ Works like [nostr-login](https://github.com/nicknstr/nostr-login), or [window.no
 ```html
 <script
   type="module"
-  src="https://stufftr-org.github.io/kit/stufftr.js"
+  src="https://stufftr.org/kit/stufftr.js"
 ></script>
 
 <str-post mode="compose"></str-post>
@@ -19,12 +19,13 @@ Works like [nostr-login](https://github.com/nicknstr/nostr-login), or [window.no
 ### Classic `<script>` (IIFE)
 
 ```html
-<script src="https://stufftr-org.github.io/kit/stufftr.iife.js"></script>
+<script src="https://stufftr.org/kit/stufftr.iife.js"></script>
 
 <str-post mode="compose"></str-post>
 ```
 
 The IIFE build exposes a global `Stufftr` object for programmatic access.
+The page needs `<meta charset="utf-8">` before it (or a server that says UTF-8): read in another encoding, the script fails.
 
 **Before the rename** (#648) the bundle was `nostr-post.js` (global `NostrPost`) at `saintego.github.io/nostr-post/`, with elements and classes named `nostr-*` and `np-*`.
 A frozen copy stays there for pages that still load it; new pages use the addresses above, with `str-*` elements, `str-*` classes and `--str-*` tokens.
@@ -36,8 +37,8 @@ The parts share their code (loaded once), and a field plugin's code loads only w
 
 ```html
 <script type="module">
-  import { registerField } from 'https://stufftr-org.github.io/kit/split/base.js';
-  import 'https://stufftr-org.github.io/kit/split/calendar.js';
+  import { registerField } from 'https://stufftr.org/kit/split/base.js';
+  import 'https://stufftr.org/kit/split/calendar.js';
 </script>
 ```
 
@@ -49,17 +50,26 @@ The parts share their code (loaded once), and a field plugin's code loads only w
 | `split/calendar.js` | calendars (NIP-52): agenda, event, RSVP, iCalendar | +57 KB |
 | `split/article.js` | long-form articles (NIP-23) | +3 KB |
 | `split/list.js` | bookmark lists (NIP-51) | +7 KB |
-| `split/map.js` | maps: `<str-map>` with places from Nostr, OpenStreetMap and lists; Leaflet and the vector tiles load with the first map | +25 KB (+about 60 KB with the first map, +280 KB for vector tiles) |
-| `split/dashboard.js` | pages as data: `<str-dashboard>`, `<str-render>`; each component they place loads on demand. Load `split/base.js` too when posts made with manifests show | +9 KB |
+| `split/map.js` | maps: `<str-map>` with places from Nostr, OpenStreetMap and lists; Leaflet and the vector tiles load with the first map | +25 KB (+about 60 KB with the first map, +410 KB for vector tiles) |
+| `split/dashboard.js` | pages as data: `<str-dashboard>`, `<str-render>`, and an app's menu made from them, `<str-app-nav>`; each component they place loads on demand. Load `split/base.js` too when posts made with manifests show | +9 KB |
 | `split/dashboard-editor.js` | writing pages and post types: `editManifest` (a `<str-post>` of the manifest form), the spec field and `<str-spec-editor>`, `checkManifest`; loads `split/dashboard.js`'s elements (import its names from there). A page that only shows pages leaves it out | +14 KB on top of `split/dashboard.js` |
 | `split/pwa.js` | an installable app: install, update and offline elements, the service worker's registration, shares from other apps | +4 KB |
 | `split/sync.js` | drafts and settings synced between the user's devices (`startEvolustrSync`, `<str-post-sync>`); Evolu loads only when sync turns on | +85 KB (+about 1.5 MB at turn-on) |
-| `split/chat.js` | private chats, groups and public channels, several accounts ([Chat](#chat)) | +149 KB |
+| `split/chat.js` | private chats, groups and public channels, several accounts, `<str-notice>` ([Chat](#chat)) | +149 KB |
 
 The all-in-one `stufftr.js` is about 545 KB gzipped.
 Each part exports its own names (the lists below, by part); `stufftr.js` exports all of them.
 Use either the all-in-one file or the split modules on a page, not both: the components would be defined twice.
 The IIFE build stays all-in-one (classic scripts can't share code).
+
+#### The manifest format as one JSON Schema
+
+`https://stufftr.org/kit/manifest.schema.json` describes everything a [manifest](https://stufftr.org/kit/docs/reference/manifest) can hold: the envelope, every component and field with its props, slots and events, and the actions' params.
+Each build makes it from the contracts the packages register, so it matches the code of the same build, and the build fails when a component has no contract.
+
+Use it to check a manifest with any JSON Schema (draft 2020-12) validator, or give it to an AI that writes manifests.
+It checks the shape only: `checkManifest` (`split/dashboard-editor.js`) also checks what a schema can't, such as fields that clash or a parent that doesn't load.
+An app's own components aren't in it; `manifestJsonSchema(registeredCatalog())` of `@stufftr/render` makes the same for what an app registers.
 
 #### Sync from the CDN
 
@@ -69,8 +79,8 @@ They're files of their own in `split/chunks/` (`Db.worker.js`, `Shared.worker.js
 ```html
 <str-post-sync></str-post-sync>
 <script type="module">
-  import 'https://stufftr-org.github.io/kit/split/base.js';
-  import { startEvolustrSync } from 'https://stufftr-org.github.io/kit/split/sync.js';
+  import 'https://stufftr.org/kit/split/base.js';
+  import { startEvolustrSync } from 'https://stufftr.org/kit/split/sync.js';
   document.querySelector('str-post-sync').sync = startEvolustrSync();
 </script>
 ```
@@ -85,8 +95,8 @@ An app built with npm (Vite) serves the files from its own site and needs none o
 ### Chat
 
 ```html
-<link rel="stylesheet" href="https://stufftr-org.github.io/kit/ui.css" />
-<script type="module" src="https://stufftr-org.github.io/kit/stufftr-chat.js"></script>
+<link rel="stylesheet" href="https://stufftr.org/kit/ui.css" />
+<script type="module" src="https://stufftr.org/kit/stufftr-chat.js"></script>
 <str-chat-panel style="height: 600px"></str-chat-panel>
 ```
 
@@ -110,7 +120,7 @@ Loading the bundle automatically registers every custom element:
 | Fields    | `<str-post-fields>` (a manifest's fields as a form, without publishing or sign-in: `manifest` or `manifest-ref`, `.value`, `change`; e.g. a preset's values and a post's options) |
 | Feed      | `<str-post-feed>` (`manifest-ref`: the post type its posts are drawn with, by address or a registered id, e.g. `MANIFEST_LISTING_ID` of `@stufftr/render/manifestListing`; else each the type it names; `.manifest`: the post type it reads, never drawn; `.envelope`: a post type as written, drawn for the posts that name it (by label or `a` tag), e.g. the one an editor is writing; `.commentManifest`: the reply box's, an envelope drawn as written, a flat one by its id; `.manifestRelays=false`: relays the post types name aren't used) |
 | Post menu | `<str-post-menu>` (the "⋯" menu of every post and wiki page, venues' pages too; `hideParts: ["menu"]` on a post, `hide-menu` on the feed or the wiki page's header turns it off; a post in the test-mode log also gets "Publish for real…"; "On this device" and "Embed / Share" open their dialogs, `no-local` and `no-embed` leave them out) |
-| Dashboard | `<str-dashboard address="30078:…">` or `.dashboard` (a page of components as data; see [MANIFEST.md](../../MANIFEST.md#dashboards)), written with `editManifest(postForm, manifest?)` (a `<str-post>` with the manifest's keys and its body as the spec field, Form / JSON in its ⋯ menu, Publish as kind 30078; preview it with `<str-dashboard .manifest>`; `split/dashboard-editor.js` in the split build) |
+| Dashboard | `<str-dashboard address="30078:…">` or `.dashboard` (a page of components as data; see [Manifest reference](https://stufftr.org/kit/docs/reference/manifest#dashboards)), written with `editManifest(postForm, manifest?)` (a `<str-post>` with the manifest's keys and its body as the spec field, Form / JSON in its ⋯ menu, Publish as kind 30078; preview it with `<str-dashboard .manifest>`; `split/dashboard-editor.js` in the split build) |
 | Embed | `<str-post-embed>` after `loadEmbed()` (a component as a snippet or a page to share; see [@stufftr/embed](../embed/README.md)) |
 | Outbox | `<str-post-outbox>` (posts published later: drafts, timed posts, upload later; see [@stufftr/local](../local/README.md)) |
 | Storage | `<str-post-storage>` (what is kept on the device and how much space is left; free space; see [@stufftr/local](../local/README.md)) |
@@ -169,7 +179,7 @@ The bundle re-exports utilities for advanced usage:
     getUserRelays,
     validateManifest,
     encodeGeohash,
-  } from "https://stufftr-org.github.io/kit/stufftr.js";
+  } from "https://stufftr.org/kit/stufftr.js";
 
   const relays = await getUserRelays();
   console.log("User relays:", relays);
@@ -180,7 +190,7 @@ The bundle re-exports utilities for advanced usage:
 ### IIFE
 
 ```html
-<script src="https://stufftr-org.github.io/kit/stufftr.iife.js"></script>
+<script src="https://stufftr.org/kit/stufftr.iife.js"></script>
 <script>
   const { getField, signAndPublish, getUserRelays, decodeGeohash } =
     Stufftr;
@@ -194,14 +204,14 @@ The bundle re-exports utilities for advanced usage:
 **Core**
 
 - `validateManifest`, `getFieldsByKind`, `getUsedKinds`, `findFieldById`, `getRequiredFields`
-- `fieldLabel(field)`, `fieldDescription(field)`: a field's label and description (see [MANIFEST.md](../../MANIFEST.md#fields))
-- `fieldOptionLabel(field, value)`, `groupFieldOptions(field)`, `matchFieldOption(field, text)`: an enum field's option labels and groups, and the option a stored text stands for (see [MANIFEST.md](../../MANIFEST.md#enum-options))
+- `fieldLabel(field)`, `fieldDescription(field)`: a field's label and description (see [Manifest reference](https://stufftr.org/kit/docs/reference/manifest#fields))
+- `fieldOptionLabel(field, value)`, `groupFieldOptions(field)`, `matchFieldOption(field, text)`: an enum field's option labels and groups, and the option a stored text stands for (see [Manifest reference](https://stufftr.org/kit/docs/reference/manifest#enum-options))
 - `coordinateEvents`, `validateFormData`
-- `loadEnvelope(raw, { parents })`, `loadEnvelopeJson(text)`: a manifest (an envelope) checked and merged over its parents, with its issues and, for a post type, its `post` as composers and views take it; `resolveEnvelope(raw, resolve)` looks the parents up first; `builtInPost(envelope)`: the post of one written in code; `envelopeToEvent(envelope)`, `eventToEnvelope(event)`, `isPostType(envelope)` (see [MANIFEST.md](../../MANIFEST.md#loading-and-issues))
+- `loadEnvelope(raw, { parents })`, `loadEnvelopeJson(text)`: a manifest (an envelope) checked and merged over its parents, with its issues and, for a post type, its `post` as composers and views take it; `resolveEnvelope(raw, resolve)` looks the parents up first; `builtInPost(envelope)`: the post of one written in code; `envelopeToEvent(envelope)`, `eventToEnvelope(event)`, `isPostType(envelope)` (see [Manifest reference](https://stufftr.org/kit/docs/reference/manifest#loading-and-issues))
 - `loadManifest(raw)`: a post (`NostrPostManifest`) checked, with its issues; `composable(manifest)`: whether a composer may publish with it; `registerManifestPart(part)`
-- `evaluateRule(rule, data)`: a [rule](../../MANIFEST.md#rules) (JSON Logic subset); `aggregate(aggregations, rows)`: [aggregations](../../MANIFEST.md#aggregations)
+- `evaluateRule(rule, data)`: a [rule](https://stufftr.org/kit/docs/reference/manifest#rules) (JSON Logic subset); `aggregate(aggregations, rows)`: [aggregations](https://stufftr.org/kit/docs/reference/manifest#aggregations)
 
-**Plugins** (fields, views, actions, components by id; see [PLUGINS.md](../../PLUGINS.md))
+**Plugins** (fields, views, actions, components by id; see [Plugins](https://stufftr.org/kit/docs/guide/plugins))
 
 The bundle registers every built-in field as a stub: a field's input and view load when a manifest uses it.
 
@@ -211,7 +221,7 @@ The bundle registers every built-in field as a stub: a field's input and view lo
 - `registerComponent`, `getComponent`, `loadComponent`: components by registry id
 - `registerAll(plugins)`, `addSort(sort, register)`: plugins as data (`{ sort, id, … }`)
 
-**Form data as JSON** (e.g. an AI's structured output; see [PLUGINS.md](../../PLUGINS.md#a-posts-form-data-as-json))
+**Form data as JSON** (e.g. an AI's structured output; see [Plugins](https://stufftr.org/kit/docs/guide/plugins#a-post-s-form-data-as-json))
 
 - `formJsonSchema(manifest)`: the JSON Schema of a manifest's form data, with the registered plugins' schemas
 - `parseFormJson(manifest, input)`: a `Result` with `{ formatId?, formData, suggestions }` from JSON in that shape, as text (also wrapped in prose or code fences, as AIs answer) or parsed (e.g. performer names turned into their wiki pages)
@@ -231,7 +241,7 @@ The bundle registers every built-in field as a stub: a field's input and view lo
 - `profilePlugin`, `personFromText(text)`, `peopleFromTags(tags)`, `personTag(person)`, `Person`
 - `mentionsIn(text)`: the people in a text's `nostr:npub…` mentions; the composer completes `@name` in text fields with an attached `profile` field (the standard kind 1 post has one)
 - `searchProfiles(query, { relays? })`, `profileName(pubkey, profile?)`, `DEFAULT_SEARCH_RELAYS`, `FoundProfile`
-- `findPeople(query, sources?)`, `nearPeople(query, sources?)`, `fetchFollows(pubkey)`, `PeopleSources`: people the user knows and follows first, then found by name; `<str-people-search>` picks one
+- `findPeople(query, sources?)`, `nearPeople(query, sources?)`, `fetchFollows(pubkey)`, `PeopleSources`: people the user knows and follows first, then found by name; `peopleSearch(options?)` gives them to a `<str-search-box>`
 
 **Payments** (see [plugin-payment](../plugin-payment/README.md), [plugin-qr](../plugin-qr/README.md))
 
@@ -281,12 +291,13 @@ The one-file bundles load the vector tiles from `map/vectorTiles.js` beside them
 
 - `encodeNaddr(address, relays?)`, `decodeNaddr(naddr)`: an address (`kind:pubkey:d-tag`) as `naddr1…` and back
 - `encodeNevent(id, { relays, author, kind })`: an event id as `nevent1…`
+- `followColorScheme(scheme)`: the page `light`, `dark` or as the `system`; returns a function that stops following
 - `encodeNpub(pubkey)`, `decodeProfile(npubOrNprofile)`: a hex pubkey as `npub1…` and back (`{ pubkey, relays }`)
 - `decodeLnurl(lnurl)`, `encodeLnurl(url)`: an LNURL (LUD-01, e.g. a profile's `lud06`) as its `https:` URL and back
 
 **Imported events (NIP-48)**
 
-- `proxyTag(id, protocol?)`: `["proxy", <id>, "web" | "activitypub" | "rss" | "atproto"]`, marking an event as coming from elsewhere; `proxyOf(tags)`: its `{ id, protocol }`; `sourceUrl(source)`: a link a browser opens; `siteOf(url)`: `facebook.com`.
+- `proxyTag(id, protocol?)`: `["proxy", <id>, "web" | "activitypub" | "rss" | "atproto"]` (`PROXY_PROTOCOLS`), marking an event as coming from elsewhere; `proxyOf(tags)`: its `{ id, protocol }`; `sourceUrl(source)`: a link a browser opens; `siteOf(url)`: `facebook.com`.
   A post's card shows "Imported from <site>" (`messages.importedFrom`)
 
 **Signing & Relays**
@@ -301,7 +312,7 @@ The one-file bundles load the vector tiles from `map/vectorTiles.js` beside them
 - Loading: one shared connection per relay, for reading and publishing (on applesauce-relay); a relay that asks for a login gets one on a connection of its own per account.
   Every event fetched is kept for the session (`cachedEvents(filters)`, `clearEventCache()`).
   `fetchEvents` answers from that cache first and still asks the relays (newer and more events follow through `onUpdate`); `waitForAll` ends when every relay answered or `settleMs` (2.5 s) after the first did, `complete: true` waits for every relay (for reads a write builds on, e.g. a list or a page's newest version)
-- Read sources: `addReadSource({ name, query, keep? })` adds a store every `fetchEvents` also asks beside the relays (offline: alone) and that keeps what relays return and the user publishes; `sourcesFoundIn(id)` names the sources an event came from.
+- Read sources: `addReadSource({ name, query, keep? })` adds a store every `fetchEvents` also asks beside the relays (offline: alone) and that keeps what relays return and the user publishes; `matchesFilter(event, filter)` tells whether an event matches a relay filter (for a source's `query`); `sourcesFoundIn(id)` names the sources an event came from.
   `@stufftr/local`'s `readThrough(store)` adds an event store this way
 - Offline cache: `startOfflineCache({ plan?, precache?, budget?, name? })` keeps in IndexedDB what the user reads (their own events, what they answered, the people they follow; `plan.kinds` narrows it to the app's kinds), and every read goes through it, offline too.
   Loading the user's own events ahead is off unless `precache` asks (on wifi by default).
@@ -316,7 +327,7 @@ The one-file bundles load the vector tiles from `map/vectorTiles.js` beside them
   Events are still signed, but publishing only logs them (every relay reports success), and reads (`fetchEvents`, feeds, pickers) also return logged events that match.
   `getDryRunEntries()` lists `{ event, relays }` newest first, `clearDryRunEntries()` empties the log, `removeDryRunEntries(ids)` removes some; `window` fires `DRY_RUN_CHANGE_EVENT` (`'stufftr:dry-run'`, detail `{ enabled, entries }`) on every change.
   The log is kept in the browser (localStorage, the newest 300 entries), so a reload keeps it.
-  Blossom media uploads are not affected.
+  Uploaded files stay on the device too; clearing the log removes them.
 - Publishing logged events for real (they're signed, so they go as they are): `dryRunEvents()` (the log, each event once with all its relays), `dryRunBundle(id)` (a logged post and the logged events it links by `a`/`A`/`e`/`E` tags, transitively), `newerOnRelays(entries)` (ids that relays have in a newer version), `publishDryRunEntries(entries, fallbackRelays?)` (sends them, linked events first, also in test mode; removes the published ones from the log; `DryRunPublishResult[]`).
   `publishToRelay(s)` take `{ ignoreDryRun: true }` for the same.
   `publishSignedEvents(entries, { fallbackRelays?, ignoreDryRun? })` sends any signed events that way; `setPublishCapture(handler?)` hands every publish to `handler` instead of the relays (the outbox's capture)
@@ -343,7 +354,7 @@ The one-file bundles load the vector tiles from `map/vectorTiles.js` beside them
 - `DEFAULT_ACTIVITY_MESSAGES`, `setActivityMessages(messages)`: its text; `DEFAULT_MEDIA_MESSAGES`, `setMediaMessages(messages)`: the media upload's text (Add media, photo quality, progress, retries)
 - Uploads go to the user's Blossom servers (their kind 10063 list), then a field's `blossomServers`, then nostr.build (NIP-98): the next server is tried when one refuses or fails.
   A Blossom upload is authorized once per file (a kind 24242 event for its hash), so its retries don't ask the signer again.
-  Location and other metadata are removed from JPEG photos first, unless the field keeps them (`keepMetadata: true`).
+  Location and other metadata are removed first (JPEG, PNG, WebP, HEIC and AVIF photos, MP4 and MOV videos; `withoutMetadata`), unless the field keeps them (`keepMetadata: true`).
   `uploadMedia(file, { config })` does the same from your own code and returns what's known about the file (url, type, sha256, size, dim); `fetchBlossomServers(pubkey)` reads a user's servers.
 - Uploads cope with a bad connection: one with no progress for 30 s is aborted, and failed uploads (no connection, stalled, server error) are tried twice more, after 3 s and 10 s or once the browser is back online; with nostr.build each try signs a new NIP-98 token, so a remote signer may ask again.
   Running uploads can be cancelled (✕), and publishing then goes on without them
@@ -353,12 +364,24 @@ The one-file bundles load the vector tiles from `map/vectorTiles.js` beside them
   Publishing queues the post with its files in the outbox (`<str-post-outbox>`, composer event `str-post-queued`), which uploads them on wifi or on "Upload now" and publishes the post after.
   The choice is one setting with the post's ▾ "On Wi-Fi only"; the text's "Add media" shows it in its panel, and paste and drop follow it too (`prefersUploadLater`, `rememberUploadLater` of `@stufftr/local/browser`).
   `prepareUploadLater(file, config)` and `uploadPrepared(upload, file)` (the outbox's upload job, registered by the media plugin) do it from your own code
+- Photos of a private space: "Encrypt, for a private space" at the media field and in "Add media" (shown while a space is open): they upload when the post is published, encrypted, and only who has the post can open them
+
+**Drafts and posts published later** (the outbox; [@stufftr/local](../local/README.md#the-outbox))
+
+- In composers: `setComposerDefaults({ drafts?, schedule?, uploadLater? })` turns "Save draft", "Publish at" and "Upload later, on wifi" on for every composer the page creates (all off by default; a composer's own attributes still decide), `composerDefaults()` reads them.
+  `publishOrQueue(composer, formData, pubkey, publish, { sendAt? })` publishes, or queues the post in the browser outbox (files that upload later, a later time; in a private space only files can wait), `saveDraft(options)` saves the form as a draft, `openDraft(item)` gives what a composer needs to edit one, `removeDraft(id)` removes it once published.
+- Without the components ([@stufftr/posts](../posts/README.md)): `queuePost(outbox, formData, pubkey, publish, { sendAt?, signLater?, space? })`, `saveDraftItem(outbox, { pubkey, manifest, formData, dTag?, space?, draftId? })`, `draftForComposer(outbox, item)`, `draftTitle(formData)` (the form's first text), `signQueuedPost(item)` (the outbox's `sign` job for a post signed after its files are up).
+- The outbox itself: `createOutbox(storage, jobs?)`, items `signedItem(…)` and `draftItem(…)`, `captureEvents(publish)` (collects what a publish would send instead of sending it), `nextStep(item)`, `itemActions(item)`, `withState(item, state)`, `isLate(item)`, `waitingFor(item)`, `pendingBytes(item)`, `isInterrupted(item)` (no progress for `INTERRUPTED_AFTER_SECONDS`), `CANCELLED` (a cancelled item's error); storage `memoryStorage()`, `combineStorage(items, files)`.
+- In the browser: `browserOutbox()` (the page's one outbox, in IndexedDB), `indexedDbStorage(name?)`, `setBrowserOutboxItems(store)`, `registerOutboxJobs(jobs)`, `startOutboxRunner(outbox?, options?)`, `ensureOutboxRunner()` (call it at app start so timed posts go out), `connectionConditions()` (`{ wifi }`), `requestPersistentStorage()`; `<str-post-outbox>`'s texts `DEFAULT_OUTBOX_MESSAGES`.
+- Event stores beside the relays: `relayStore({ relays?, publishRelays? })`, `memoryStore(name?)`, `publishTo(store)` (the outbox's `publish` job sending to a store)
 
 **Shared into a composer**
 
 - `addFilesToComposer(composer, files)`: files into the composer's media field, as if dropped (e.g. shared from another app); false when its manifest has none
+- `openComposerItem(composer, id, properties?)`: opens an item of the composer's "⋯" menu from the page's own button, e.g. `openComposerItem(post, 'ai-fill', { text })`; false when the menu doesn't have it
 - `post.restart(values?)` (`<str-post>`): starts the form again from `values` (another preset, a new share); a plain `prefill` change keeps what the user typed
 - Post presets ([@stufftr/posts](../posts/README.md#post-presets)): a post type and `StrPost`'s properties under a name.
+  `presetOptions`: the `StrPost` properties a preset may set.
   `newPreset`, `duplicatePreset`, `validatePreset`, `presetHiddenRequired(postType, preset.composer)` (the labels of required fields it hides with no value, which can't be published), `presetFromForm`, `sharedFormData`, `presetFormData`, `settingsPresetStore(settings)` (on `localStorageSettings()` for this device, or a sync's `settings`), `presetSyncPart(label?)` (with `split/sync.js`)
 - `applyPreset(post, preset?, shared?)` (async): sets a `<str-post>` up as a preset says (none: back as it was, a kind 1 note): its post type, its properties, and a new start with the preset's values and what was shared (not into fixed fields)
 - `postOptionsManifest(postType?)`: `StrPost`'s properties as a manifest, read from the element itself (a property added later shows up by itself) as a contract (`postOptionsSchema`) made a form by `propsForm` (`postOptionsForm`): a checkbox per yes/no one, a text input per text one, a list one per line, "Hide" choosing parts of `PRESET_PARTS` (`hideParts`), and with a post type "Fixed" and "Hidden" choosing its fields (`readonlyFields`, `hideFields`); per-post ones stay out (`NOT_PRESET_OPTIONS`).
@@ -370,7 +393,8 @@ The one-file bundles load the vector tiles from `map/vectorTiles.js` beside them
 **Installable app** (`split/pwa.js`; [@stufftr/pwa](../pwa/README.md))
 
 - `registerServiceWorker(url?)`, `pwaUpdates()`, `onShare(listener)`, `takeSharedPayload()`, `shareIntoPage(payload)`, `SHARE_EVENT`, `sharedText`, `sharedLinks`, `isEmptyShare`, `installState()`, `promptInstall()`, `isStandalone()`, `buildWebManifest`, `shareTargetEntry`, `themeColorMeta`, `DEFAULT_INSTALL_MESSAGES`, `DEFAULT_UPDATE_MESSAGES`, `DEFAULT_OFFLINE_MESSAGES`
-- `pwa-sw.js`: the service worker's parts as a classic script, for an app's own `sw.js`: `importScripts('https://stufftr-org.github.io/kit/pwa-sw.js')`, then `StufftrPwa.startServiceWorker({ plan: StufftrPwa.precachePlan([...], 'v1') })` (see `examples/pwa-share`)
+- `pwa-sw.js`: the service worker's parts as a classic script, for an app's own `sw.js`: `importScripts('https://stufftr.org/kit/pwa-sw.js')`, then `StufftrPwa.startServiceWorker({ plan: StufftrPwa.precachePlan([...], 'v1') })` (see `examples/pwa-share`).
+  For a worker of your own make, its parts: `appShellHandler(plan, sites?)`, `shareTargetHandler({ action?, page? })`, `handleFetch(event, handlers)`, `precache(plan)`, `deleteOldCaches(plan, app?)`, `onUpdateMessage(event)`, `putShare(payload)`, `builtPrecachePlan()` (see [@stufftr/pwa](../pwa/README.md))
 
 **Post text**
 
@@ -425,12 +449,13 @@ The one-file bundles load the vector tiles from `map/vectorTiles.js` beside them
 - `loadPageNames(links)`: pages' names from their titles (the pages "Add" offers, `composeLinked`); `newestItems(events)`: the newest version of each post
 - `selectedFormatFor(manifest, formData)`: the publish format the files picked choose (a format's `select`, the plugins' `describeMedia`); the composer switches to it until the author picks one
 - `MEDIA_POST_ENVELOPE`: the photos and videos post type (`media-post-v1`; a NIP-68 picture or a NIP-71 video, its kind chosen by the files picked), for post types of photos of something to `extends`
-- `eventMedia(event)`, `mediaOfEvents(events)`: the photos and videos of posts, wherever their kind keeps them (`imeta`, `image`, `r`, links, JSON), each file once; `fetchReferences(targets)`: the posts referencing addresses or event ids (comments included); `<str-media-gallery>` shows their media (`StrGallery`); a photo opens in `<str-lightbox>` (see the design system)
+- `eventMedia(event)`, `mediaOfEvents(events)`: the photos and videos of posts, wherever their kind keeps them (`imeta`, `image`, `r`, links, JSON), each file once; `fetchReferences(targets)`: the posts referencing addresses or event ids (comments included), `referenceFilters(targets, { kinds?, limit? })` its relay filters; `<str-media-gallery>` shows their media (`StrGallery`, texts `DEFAULT_MEDIA_GALLERY_MESSAGES`); the kinds `PICTURE_KIND` (20, NIP-68), `VIDEO_KIND` (21) and `SHORT_VIDEO_KIND` (22, NIP-71); a photo opens in `<str-lightbox>` (see the design system)
 - `entityCreatorFor(manifest)`: a plugin's own "+ Create" form in the entity picker for the types it can fill, an action at `entity-create` (the venue plugin creates venue pages from OSM)
-- Pages of components (`dashboard`, #696): `<str-dashboard>`, `<str-render>`; `envelopeToEvent`, `eventToEnvelope`, `isPostType`, `loadForRender` (to draw), `loadManifestAt`, `loadEventPostType`, `fetchManifestAt`, `registerManifestAt`, `keepState`, `mergePersist`, `persistKey` (keeping a page's state, `persist`), and the components they place: `registerComponent`, `getComponent`, `loadComponent`, `listComponents` (see [PLUGINS.md](../../PLUGINS.md#components)); texts `DEFAULT_DASHBOARD_MESSAGES`
+- An app's menu (`dashboard`, #718): `<str-app-nav>`; `registerMenuEntries`, `registerMenuSearch`, `manifestMenuSearch`, `navKey`. `split/chat.js` adds the chats to it, and `chatEntryTarget`, `chatEntryId` for what they open
+- Pages of components (`dashboard`, #696): `<str-dashboard>`, `<str-render>`; `envelopeToEvent`, `eventToEnvelope`, `isPostType`, `loadForRender` (to draw), `loadManifestAt`, `loadEventPostType`, `fetchManifestAt`, `registerManifestAt`, `keepState`, `mergePersist`, `persistKey` (keeping a page's state, `persist`), and the components they place: `registerComponent`, `getComponent`, `loadComponent`, `listComponents` (see [Plugins](https://stufftr.org/kit/docs/guide/plugins#components)); texts `DEFAULT_DASHBOARD_MESSAGES`, `DEFAULT_MANIFEST_MESSAGES` (`issue(issue)`: a problem `loadForRender` found, as a sentence)
 - Writing them (`dashboard-editor`, #697, Q40.2 on #560): `editManifest(post, manifest?, { relays, labels })` (a `<str-post>` becomes the editor of a manifest; one in edit mode given a manifest's own event does it by itself), `manifestOfEvent`, `manifestForm`, `manifestFormEnvelope`, `manifestFormJson`, `manifestOf`, `manifestPublisher`, `<str-spec-editor>`; `checkManifest` (checked too, before publishing), `outdatedComponents`, `unchangedOutdated`, `canMigrateComponent`, `migrateComponent` (components changed since a page was written, ADR-0024); texts `DEFAULT_MANIFEST_MESSAGES`, `DEFAULT_SPEC_EDITOR_MESSAGES`
 - `buildEmbed`, `buildPage`, `EMBED_COMPONENTS`, `embedForEvent`, `loadEmbed` (see `@stufftr/embed`); `deploySite(files, options)` (see `@stufftr/nsite`)
-- An item in posts' "⋯" menu is an action at `event-menu`; a control shown with events made with a manifest (in a post's card and the wiki page's header, the list plugin's Save button) one at `event-header` with `matches` (see [PLUGINS.md](../../PLUGINS.md))
+- An item in posts' "⋯" menu is an action at `event-menu`; a control shown with events made with a manifest (in a post's card and the wiki page's header, the list plugin's Save button) one at `event-header` with `matches` (see [Plugins](https://stufftr.org/kit/docs/guide/plugins))
 - `searchEntities`, `entityTypeAffixes`
 - `setEntityPageHref((entity, manifest) => href)`: where an entity's own page opens in your app; a post's view (`<str-wiki-entity-view>`, e.g. a gig's performers) links each page there ("Open page")
 - `entityJsonSchema(manifest)`, `resolveEntities(items, { entityManifest, relays })`: entities in form JSON (name and links) and their wiki pages, found by link (`#i`) or name; the others as unlinked values
@@ -460,7 +485,7 @@ The one-file bundles load the vector tiles from `map/vectorTiles.js` beside them
 
 **Manifest helpers (preload & cache)**
 
-- `fetchManifestByATag(aTag, relays?, fallbackToD?)` — Resolve a NIP-78 `a:` tag and return a `StoredManifest` (cached).
+- `fetchManifestByATag(aTag, relays?, fallbackToD?)` — Resolve a NIP-78 `a:` tag and return a `StoredManifest` (cached); another author's at the same d tag only for a bare id or with `fallbackToD: true`.
 - `fetchManifestsByATags(aTags[], relays?, fallbackToD?)` — Batch fetch many aTags.
 - `fetchManifestForEvent(event, { relays?, registered? })` — The manifest a post or wiki page was made with: its `a` address, else by its manifest label (`registered(id)`, then any author's, only when it fits the event); `{ manifest, source, pubkey? }` or undefined.
 - `getCachedManifest(aTag)` — Synchronously read the in-memory manifest cache.
@@ -476,7 +501,7 @@ ESM example (recommended):
 
 ```html
 <script type="module">
-  import { fetchManifestByATag } from "https://stufftr-org.github.io/kit/stufftr.js";
+  import { fetchManifestByATag } from "https://stufftr.org/kit/stufftr.js";
 
   // Optional: preload the manifest into the in-memory cache so the feed
   // can resolve it synchronously from `manifest-ref` when created.
@@ -488,7 +513,7 @@ ESM example (recommended):
 IIFE/global example:
 
 ```html
-<script src="https://stufftr-org.github.io/kit/stufftr.iife.js"></script>
+<script src="https://stufftr.org/kit/stufftr.iife.js"></script>
 <script>
   const { fetchManifestByATag } = window.Stufftr;
   // Optional: preload into the cache first so the feed reads it from cache.
@@ -510,7 +535,7 @@ Avoid loading both the ESM and IIFE bundles simultaneously.
     <title>stufftr CDN Demo</title>
     <script
       type="module"
-      src="https://stufftr-org.github.io/kit/stufftr.js"
+      src="https://stufftr.org/kit/stufftr.js"
     ></script>
     <style>
       body {
@@ -525,7 +550,7 @@ Avoid loading both the ESM and IIFE bundles simultaneously.
     <str-post mode="compose"></str-post>
 
     <h2>Recent Posts</h2>
-    <str-post-feed></str-post-feed>
+    <str-post-feed kinds="[1]"></str-post-feed>
   </body>
 </html>
 ```
@@ -575,15 +600,18 @@ Then open:
 
 ## PR Previews (nsite)
 
-`.github/workflows/pr-preview.yml` deploys (through `nsite-deploy.yml`, below) the same `.pages-local/` tree for every pull request as a named [nsite](https://github.com/nostr-protocol/nips/blob/master/5A.md) (d tag `pr-<number>`) and comments its URL on the PR.
-Pushes that change only Markdown files keep the current preview.
+`.github/workflows/pr-preview.yml` deploys (through `nsite-deploy.yml`, below) the same `.pages-local/` tree for every pull request as a named [nsite](https://github.com/nostr-protocol/nips/blob/master/5A.md) (d tag `pr-<number>`), the docs as another (`pr-<number>-docs`), and comments their URLs on the PR.
+Previews and the nsite of `main` are built with `NSITE_PACKED=1`, as relays refuse a site with too many files: the examples, the manifest creator, `split/` and `stufftr-chat.js` become about 600 files instead of 1,740 (relay.nsite.lol takes about 780).
+Where the bundler would write a file only to pass on what a packed one exports, `scripts/inlineFacades.mjs` loads the packed one directly.
+So a bug in loading parts on demand may not show there, and most pages load more at the start (gigs 1.3 MB instead of 0.6, compressed); GitHub Pages keeps the parts.
+When no relay takes the preview, the comment says so and the check stays green: it says nothing about the code.
 Closing the PR replaces the preview with a "preview removed" page (relay.nsite.lol, which the nsite.lol gateway reads, ignores deletion requests) and deletes it on relays that accept deletions; the gateway may cache pages for up to an hour.
 It needs a key used only for previews: its signing secret (nsec or nbunksec) as the `NSITE_PREVIEW_SEC` secret, and its public key (npub or hex) as the `NSITE_PREVIEW_PUBKEY` variable; the workflow file lists the optional settings.
 PRs from forks get no preview.
 
 ## nsite (main)
 
-`.github/workflows/nsite.yml` publishes `main` on each push (not for Markdown-only changes) under its own key, as named sites whose addresses stay the same on every deploy: `kit` (`nostr-post` before the rename), the same `.pages-local/` tree (examples at `examples/`, the manifest creator at `manifest-creator/`), and `gigs`, gigs on its own.
+`.github/workflows/nsite.yml` publishes `main` on each push (not for Markdown-only changes) under its own key, as named sites whose addresses stay the same on every deploy: `kit` (`nostr-post` before the rename), the same `.pages-local/` tree, packed (examples at `examples/`, the manifest creator at `manifest-creator/`), and `gigs`, gigs on its own, not packed.
 The run's summary lists the URLs; without its secret it's skipped.
 
 Keys: previews use a throwaway key whose nsec is the `NSITE_PREVIEW_SEC` secret (every PR's run has it).
@@ -602,8 +630,11 @@ deploy:
   secrets: { sec: ${{ secrets.NSITE_SEC }} }
 ```
 
-Inputs: `artifact`, `name`, `pubkey`, `mode` (`deploy`, or `remove`: a "removed" page, `removed-html`, then a deletion where relays accept them), `relays`, `servers`, `gateway`, `nsyte-version` and `nsyte-sha256` (empty: the defaults in the file; another version needs its SHA-256), `fail-on-missing` (fail when a file reached no Blossom server; otherwise each such file is a warning, as the gateway can't serve it).
-Output: `url`.
+Inputs: `artifact`, `name`, `pubkey`, `mode` (`deploy`, or `remove`: a "removed" page, `removed-html`, then a deletion where relays accept them), `relays`, `servers`, `gateway`, `nsyte-version` and `nsyte-sha256` (empty: the defaults in the file; another version needs its SHA-256), `fail-on-missing` (fail when a file reached no Blossom server; otherwise each such file is a warning, as the gateway can't serve it; one that only some servers lack is a notice), `refused-ok` (only warn when no relay takes the site).
+Outputs: `url`, `published` (`false` when no relay took the site, with `refused-ok`), `files` (how many the site has).
+
+A site is one event that lists every file, about 120 bytes each, and relays refuse large ones: relay.nsite.lol takes 100,000 bytes, about 800 files (measured 2026-12-25); relay.primal.net takes more, but not always.
+The workflow publishes again up to three times, and uploads files again that reached no server; against a refused size only fewer files help.
 
 ## Development
 
@@ -629,7 +660,7 @@ The library behind the layout and controls isn't in it: `ignite/` loads when one
 
 ### Supported Filters
 
-- `authors`: pubkeys, or addresses of lists of people (`30000:…`, NIP-51): [authors from lists](../../USAGE_GUIDE.md#authors-from-lists)
+- `authors`: pubkeys, or addresses of lists of people (`30000:…`, NIP-51): [authors from lists](https://stufftr.org/kit/docs/guide/posts#authors-from-lists)
 - `kinds: number[]`
 - `ids: string[]`
 - `since: number` (unix timestamp)

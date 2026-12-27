@@ -1,5 +1,8 @@
 /** A message in the conversation: its bubble, reactions and menu */
 
+import { clock } from '@stufftr/core/helpers/dayTime';
+import { isDryRun } from '@stufftr/signer';
+import { avatar } from '@stufftr/ui/web';
 import { copyText } from '@stufftr/ui/web/copy';
 import '@stufftr/ui/web/menu-button';
 import { html, nothing } from 'lit';
@@ -14,7 +17,6 @@ import type { TimelineEntry } from '../timeline';
 import type { ChatMessage, MessageDraft, Result } from '../types';
 import { type BodyContext, hiddenText, messageBody } from './messageBody';
 import { messageItems } from './messageItems';
-import { avatar, clock } from './parts';
 import { repliesBadge } from './threadView';
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
@@ -145,7 +147,7 @@ const status = ({ message, edited, hidden }: TimelineEntry, context: RowContext)
               class="str-button str-danger str-small"
               @click=${() => on.retry(message)}
             >
-              ${m.notSent} · ${m.retry}
+              ${isDryRun() ? m.notSentTesting : m.notSent} · ${m.retry}
             </button>`
           : message.state === 'sending'
             ? html`<span title=${m.sending} aria-label=${m.sending}>◌</span>`

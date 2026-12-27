@@ -1,8 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@stufftr/plugin-profile/web/people-search', () => ({}));
-
 import { detailsOf } from '../fixtures/details';
 import { ann, ben, me, town } from '../fixtures/town';
 import { timeline } from '../timeline';
@@ -72,6 +70,11 @@ describe('a thread in <str-chat>', () => {
     await click('.header .str-menu-item', 'Join thread');
     await expect.poll(async () => (await choice())?.joined).toBe(true);
     await expect.poll(() => root.textContent).toContain('Leave thread');
+    await click('.header .str-menu-item', 'Mute');
+    await expect.poll(async () => (await choice())?.muted).toBe(true);
+    expect(root.querySelector('.header .about')?.textContent).toContain('🔕');
+    const details = await detailsOf(element, () => click('.header .str-menu-item', 'Details'));
+    expect(details.heading()).toBe('Message');
     await click('.header .str-menu-item', 'Leave thread');
     await expect.poll(async () => (await choice())?.joined).toBe(false);
   });

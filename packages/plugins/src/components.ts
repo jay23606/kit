@@ -6,13 +6,19 @@
  * In a manifest's body (a json-render spec, #691) an element's `type` is the id in PascalCase,
  * `Str` and the rest of the id without `str-` (`str-date-picker` → `StrDatePicker`; #693). Inputs
  * a spec may bind to state are marked `x-bindable: true` in `input`; contracts are strict
- * (`additionalProperties: false`). A stub carries only `id` and `load`: its contract registers
+ * (`additionalProperties: false`). An input marked `x-private: true` (`PRIVATE`) takes the reader's
+ * own values, such as which chat is open, and the state path it is bound to gives them to such
+ * inputs only: the rest of the manifest sees `true`. Mark one only if the element shows the value
+ * and never sends it. A stub carries only `id` and `load`: its contract registers
  * when it loads.
  */
 
 import type { JsonSchema } from '@stufftr/core/helpers/jsonSchema';
 import { createRegistry } from '@stufftr/core/helpers/registry';
 import { BINDABLE } from '@stufftr/manifest/fieldProps';
+
+/** Marks an input of a contract that takes and gives out the reader's own values */
+export const PRIVATE = 'x-private';
 
 export interface Component {
   /** Its registry id, as data names it; renaming one is a breaking change */
@@ -49,6 +55,11 @@ export interface Component {
   scope?: 'post' | 'dashboard';
   /** It shows posts and has no part in composing one (a feed, an agenda): drawn as nothing in compose mode */
   viewOnly?: boolean;
+  /**
+   * The prop with which it changes the whole page (a theme editor's `apply`): with it, it is drawn
+   * only where the manifest is the page, not inside an app or another manifest (`/host/embedded`)
+   */
+  wholePage?: string;
   /** It takes the mode it's drawn in (`mode`: compose, edit, view), as a post does (a disclosure shows its content open in view mode) */
   takesMode?: boolean;
   load?: () => Promise<unknown>;
@@ -56,15 +67,21 @@ export interface Component {
 
 /**
  * A strict contract (`additionalProperties: false`) of `properties`; `bindable` lists the inputs a
- * spec may bind to state (default: all of them), marked `x-bindable`
+ * spec may bind to state (default: all of them), marked `x-bindable`; `description` says what the
+ * component is (the catalog's, the manifest JSON Schema's and the docs' description of it)
  */
 export function strictInput(
   properties: Readonly<Record<string, JsonSchema>>,
-  options: { required?: readonly string[]; bindable?: readonly string[] } = {}
+  options: {
+    required?: readonly string[];
+    bindable?: readonly string[];
+    description?: string;
+  } = {}
 ): JsonSchema {
   const bindable = new Set(options.bindable ?? Object.keys(properties));
   return {
     type: 'object',
+    ...(options.description ? { description: options.description } : {}),
     additionalProperties: false,
     ...(options.required && options.required.length > 0 ? { required: [...options.required] } : {}),
     properties: Object.fromEntries(

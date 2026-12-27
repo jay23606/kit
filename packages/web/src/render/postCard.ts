@@ -11,6 +11,7 @@
  * `StrPost` shows the post with them. Parts: `card`, `header`, `avatar`, `badge`, `content`.
  */
 
+import { pictureUrl } from '@stufftr/core/helpers/url';
 import type { DisplayableEvent } from '@stufftr/core/nostr/event';
 import { dTagOf } from '@stufftr/core/nostr/tags';
 import { eventEditors, suggestedUpdates } from '@stufftr/manifest/eventUpdates';
@@ -34,7 +35,12 @@ import {
 } from '../viewEdit';
 import { renderLinkedEvents } from '../viewLinked';
 import { DEFAULT_RAW_DATA_MESSAGES, type RawDataMessages, renderRawData } from '../viewRawData';
-import { DEFAULT_SOURCE_MESSAGES, renderSource, type SourceMessages } from '../viewSource';
+import {
+  DEFAULT_SOURCE_MESSAGES,
+  renderAiDraft,
+  renderSource,
+  type SourceMessages,
+} from '../viewSource';
 import { viewStyle } from '../viewStyle';
 import {
   DEFAULT_SUGGESTION_MESSAGES,
@@ -44,7 +50,7 @@ import {
 import { renderUpdateComments } from '../viewUpdates';
 
 /** Fired when the viewer shows others' suggested changes applied, or stops */
-export const POST_SUGGESTIONS_EVENT = 'str-post-suggestions';
+const POST_SUGGESTIONS_EVENT = 'str-post-suggestions';
 
 /** The card's text: the raw data's, the edit form's, the suggestions' and the source line's */
 export type PostCardMessages = RawDataMessages & EditMessages & SuggestionMessages & SourceMessages;
@@ -175,7 +181,7 @@ export class StrPostCard extends NostrPostElement {
   _author(event: DisplayableEvent) {
     const { created_at, pubkey } = event;
     const technical = this.showKind || this.showTags;
-    const picture = this._profile?.picture;
+    const picture = pictureUrl(this._profile?.picture);
     return html`${
       picture
         ? html`<img class="view-avatar str-avatar" part="avatar" src=${picture} alt="" loading="lazy" referrerpolicy="no-referrer" />`
@@ -215,7 +221,7 @@ export class StrPostCard extends NostrPostElement {
       ${this._header(event)}
       <div class="view-content" part="content">
         <slot></slot>
-        ${shows('source') ? renderSource(event.tags, m) : nothing}
+        ${shows('source') ? [renderSource(event.tags, m), renderAiDraft(event.tags, m)] : nothing}
       </div>
       ${this.post && shows('linked') ? renderLinkedEvents(linked, this.post) : nothing}
       ${shows('updates') ? renderUpdateComments(this.interactionEvents, eventEditors(original, this.trustedEditors)) : nothing}

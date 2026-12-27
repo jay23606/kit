@@ -89,38 +89,55 @@ export {
 export { type KeptPlace, keptFallback, keptPlaces } from './keptPlaces';
 
 export {
-  askKeep,
-  availableKeepTarget,
-  COMMUNITY_KEEPER,
   clearKeepChoices,
-  communityTarget,
-  hasKeepPrompt,
   KEEP_CHOICES_KEY,
-  KEEP_FALLBACKS,
-  type KeepAnswer,
   type KeepChoice,
+  keepChoiceOf,
+  keepChoices,
+  knownKeepPlace,
+  onKeepChoicesChange,
+} from './keepChoices';
+export { keepPlace, keepPlaces, type KeepRequest } from './keepConsent';
+export {
+  askKeep,
+  hasKeepPrompt,
+  type KeepAnswer,
   type KeepConsentQuestion,
   type KeepMoveQuestion,
   type KeepPrompt,
   type KeepQuestion,
-  keepChoiceOf,
-  keepChoices,
-  keepPlace,
-  keepPlaces,
   type KeepReply,
-  type KeepRequest,
   type KeepValueQuestion,
   answerFor,
+  setKeepPrompt,
+} from './keepQuestion';
+export {
+  availableKeepTarget,
+  COMMUNITY_KEEPER,
+  communityTarget,
+  isCommunityTarget,
+  KEEP_FALLBACKS,
   keepReach,
-  knownKeepPlace,
-  onKeepChoicesChange,
+} from './keepTargets';
+export {
+  choiceKeeping,
+  type KeepStateOptions,
+  type KeptEntry,
+  type KeptState,
+  keepState,
+  PERSIST_DELAY_MS,
+  type PersistKeeping,
+  pageKeepTarget,
+  persistKey,
+  privatePersistKey,
+} from './keepState';
+export {
   readKeptValue,
   watchKeptValue,
   setKeepChoice,
-  setKeepPrompt,
   shareKept,
   writeKeptValue,
-} from './keepConsent';
+} from './keptValues';
 
 export {
   isSharedSetting,
@@ -166,10 +183,13 @@ export {
 export {
   capturedEntries,
   draftItem,
+  filesElsewhere,
   INTERRUPTED_AFTER_SECONDS,
   isInterrupted,
   isLate,
+  isSpaceOpen,
   itemActions,
+  itemSpace,
   newItemId,
   nextStep,
   nowSeconds,
@@ -194,6 +214,8 @@ export {
   type Outbox,
   type OutboxChange,
   type OutboxJobs,
+  type OutboxLock,
+  type OutboxOptions,
 } from './outbox';
 export {
   combineStorage,
@@ -257,7 +279,6 @@ export {
   checkItems,
   type NewerState,
   newerState,
-  newestPerAddress,
   type RepublishItem,
   type RepublishKind,
   republishItems,
@@ -276,7 +297,6 @@ export {
 } from './settings';
 export {
   changedElsewhere,
-  filesElsewhere,
   mergeItems,
   type SplitItemsOptions,
   type SyncsItem,
@@ -295,4 +315,5 @@ export {
   syncRules,
 } from './syncParts';
 // Deletion requests (NIP-09) in a store that keeps them: what a reader leaves out (Q40.4 on #560)
+export { newestPerAddress } from '@stufftr/core/helpers/compare';
 export { deletionFilters, eventAddress, withoutDeleted } from './deletions';

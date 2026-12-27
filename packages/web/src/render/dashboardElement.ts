@@ -13,19 +13,23 @@
  * `container`, `message`, `error`.
  */
 
+import { COMMUNITY_KEEPER } from '@stufftr/local';
+import type { Envelope } from '@stufftr/manifest/envelope';
 import { fetchManifestAt } from '@stufftr/manifest/lookup';
 import { loadManifestAt } from '@stufftr/render/byAddress';
 import { type LoadedRender, loadForRender } from '@stufftr/render/load';
-import { COMMUNITY_PERSIST_TARGET, keptPageKey, mergePersist } from '@stufftr/render/persist';
+import { keptPageKey, mergePersist } from '@stufftr/render/persist';
 import '@stufftr/local/web/kept-place';
 import type { KeptPlaceChange } from '@stufftr/local/web/kept-place';
+import { inlineParts } from '@stufftr/render/postTypePart';
 import type { HostState } from '@stufftr/render/runtime';
 import type { Spec } from '@stufftr/render/specTypes';
 import { StrElement, strStyles } from '@stufftr/ui/web';
 import { css, html, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import { pageHost, watchPageHost } from './dashboardHost';
+import { isDrawnByManifest, pageHost, watchPageHost } from './dashboardHost';
 import { type DashboardMessages, DEFAULT_DASHBOARD_MESSAGES } from './dashboardMessages';
+import { showPublished } from './dashboardPublished';
 import { type PageSection, sectionList, watchSections } from './dashboardSections';
 import './renderElement';
 import type { StrRender } from './renderElement';
@@ -73,6 +77,11 @@ export class StrDashboard extends StrElement {
    * (any registered target), `null` keeps a pointer in the page only
    */
   @property({ attribute: false }) persist?: Readonly<Record<string, string | null>>;
+  /**
+   * The name a manifest's values are kept under, instead of its address or id: for one the user
+   * saved, whose id another may have too. Unique in the app, and the same on the user's devices
+   */
+  @property({ attribute: 'keep-as' }) keepAs = '';
   /** Adds to or replaces the host's context the page gets */
   @property({ attribute: false }) host?: HostState;
   @property({ attribute: false }) messages?: Partial<DashboardMessages>;
@@ -91,6 +100,8 @@ export class StrDashboard extends StrElement {
   _keepPage?: { key: string; name?: string };
   _persist: Readonly<Record<string, string>> = {};
   _loads = 0;
+  /** The forms written inline in the page */
+  _postTypes: Record<string, Envelope> = {};
   _stop?: () => void;
   _sections?: { stop: () => void; refresh: () => void };
   /** The `<str-render>` whose sections are followed */
@@ -105,10 +116,17 @@ export class StrDashboard extends StrElement {
     return this.shadowRoot?.querySelector<StrRender>('str-render')?.runtime?.state() ?? {};
   }
 
+  /** The context now; a page inside another one is `embedded` in it, whatever it was given */
+  _hostNow(): HostState {
+    const host = pageHost(this.host);
+    return isDrawnByManifest(this) ? { ...host, embedded: true } : host;
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
+    this._host = this._hostNow();
     this._stop = watchPageHost(() => {
-      this._host = pageHost(this.host);
+      this._host = this._hostNow();
     });
     // Back on the page: follow its sections again
     if (this.hasUpdated) this.requestUpdate();
@@ -123,14 +141,14 @@ export class StrDashboard extends StrElement {
   }
 
   override willUpdate(changed: PropertyValues): void {
-    if (changed.has('host')) this._host = pageHost(this.host);
+    if (changed.has('host')) this._host = this._hostNow();
     // Relays given after `src`, or others: loaded again from them (review 6471440531); the
     // same relays in a new list load nothing
     const relaysChanged =
       changed.has('relays') &&
       JSON.stringify(this.relays) !== JSON.stringify(changed.get('relays'));
     if (changed.has('manifest') || changed.has('src') || relaysChanged) void this._load();
-    if (changed.has('_loaded') || changed.has('persist')) this._keeping();
+    if (changed.has('_loaded') || changed.has('persist') || changed.has('keepAs')) this._keeping();
   }
 
   override updated(changed: PropertyValues): void {
@@ -175,13 +193,14 @@ export class StrDashboard extends StrElement {
 
   _show(loaded: LoadedRender | undefined): void {
     this._loaded = loaded;
+    this._postTypes = loaded?.merged ? inlineParts(loaded.merged) : {};
     this._status = loaded?.spec ? 'ready' : 'missing';
   }
 
   /** What is kept, and for which page (`keptPageKey`) */
   _keeping(): void {
     const loaded = this._loaded;
-    const key = keptPageKey(this.src, loaded?.merged?.id);
+    const key = this.keepAs || keptPageKey(this.src, loaded?.merged?.id);
     const name = loaded?.merged?.metadata?.name;
     this._keepPage = key ? { key, ...(name ? { name } : {}) } : undefined;
     this._persist = mergePersist(loaded?.persist, this.persist);
@@ -201,7 +220,7 @@ export class StrDashboard extends StrElement {
    * it default to the same group (Q37 on #713)
    */
   _keptPlaceTemplate() {
-    if (!Object.values(this._persist).includes(COMMUNITY_PERSIST_TARGET)) return nothing;
+    if (!Object.values(this._persist).includes(COMMUNITY_KEEPER)) return nothing;
     return html`<str-kept-place
       part="kept-place"
       .value=${this._pageHost().space?.id ?? ''}
@@ -235,11 +254,14 @@ export class StrDashboard extends StrElement {
       part="container"
       .spec=${loaded.spec as Spec}
       .post=${loaded.post}
+      .postTypes=${this._postTypes}
       .output=${loaded.output}
       .host=${this._pageHost()}
       .manifestRelays=${this.manifestRelays}
       .persist=${this._persist}
       .keepPage=${this._keepPage}
+      @str-post-published=${showPublished}
+      @str-post-queued=${showPublished}
     ></str-render>`;
   }
 }

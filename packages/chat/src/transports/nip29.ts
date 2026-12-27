@@ -3,6 +3,7 @@
  * `groups.example.com'pizza`. Messages are kind 9 events on that relay.
  */
 
+import { newestOf } from '@stufftr/core/helpers/compare';
 import { fail, ok } from '@stufftr/core/helpers/result';
 import { DELETION_KIND } from '@stufftr/core/nostr/event';
 import { publicRelayUrls } from '@stufftr/core/nostr/relays';
@@ -13,7 +14,7 @@ import { now } from '../rumor';
 import type { ChatTransport, Conversation, TransportContext, TransportSession } from '../types';
 import { signAndSend, watchMessages } from './publicEvents';
 
-export const NIP29_TEXT_KIND = 9;
+const NIP29_TEXT_KIND = 9;
 const JOIN = 9021;
 const LEAVE = 9022;
 const PUT_USER = 9000;
@@ -58,8 +59,7 @@ export function nip29Transport(): ChatTransport {
           [at.relay],
           { waitForAll: true }
         );
-        const of = (kind: number) =>
-          found.filter((e) => e.kind === kind).sort((a, b) => b.created_at - a.created_at)[0];
+        const of = (kind: number) => newestOf(found.filter((e) => e.kind === kind));
         const metadata = of(METADATA);
         if (!metadata) return fail('Group not found on its relay');
         const title = value(metadata, 'name');

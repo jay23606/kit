@@ -5,6 +5,8 @@
  */
 
 import { isEmptyValue } from '@stufftr/core/helpers/values';
+import { isAddressableKind } from '@stufftr/core/nostr/address';
+import { AI_DRAFT_TAGS } from '@stufftr/core/nostr/aiDraft';
 import { dedupeTags } from '@stufftr/core/nostr/tags';
 import type { ActionOutput } from '@stufftr/manifest/actionTypes';
 import { coordinateEvents } from '@stufftr/manifest/coordinator';
@@ -44,7 +46,7 @@ import { applyReplyTargetToBundle } from './replies';
 // Addressable-event helpers
 // ---------------------------------------------------------------------------
 
-export const isAddressableKind = (kind: number): boolean => kind >= 30000 && kind < 40000;
+export { isAddressableKind };
 
 export const buildGeneratedDTag = (manifestId: string): string => {
   const uuid =
@@ -125,6 +127,8 @@ export const validateAndCoordinate = (
     manifestRef?: string;
     dTag?: string;
     extraTags?: string;
+    /** An AI filled in parts of it: its events get the label (ADR-0029) */
+    aiDraft?: boolean;
     replyToEventId?: string;
     replyToPubkey?: string;
     rootEventId?: string;
@@ -197,7 +201,10 @@ export const validateAndCoordinate = (
     rootAddress: opts.rootAddress,
   });
 
-  const parsedExtraTags = parseExtraTags(opts.extraTags);
+  const parsedExtraTags = [
+    ...parseExtraTags(opts.extraTags),
+    ...(opts.aiDraft ? AI_DRAFT_TAGS : []),
+  ];
   if (parsedExtraTags.length > 0) {
     bundle = {
       ...bundle,

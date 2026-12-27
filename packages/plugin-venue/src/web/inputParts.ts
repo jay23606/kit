@@ -1,10 +1,11 @@
 /** Template parts of <str-venue-input>: OpenStreetMap's search results and the picked venue's card */
 
+import { osmUrl } from '@stufftr/map';
 import { decodeGeohash } from '@stufftr/plugin-geo';
 import '@stufftr/ui/web/search-list';
 import type { SearchListItem, SearchListPick } from '@stufftr/ui/web/search-list';
 import { html, nothing } from 'lit';
-import { type NominatimResult, osmUrl, type VenueData } from '../core';
+import type { NominatimResult, VenueData } from '../core';
 import { resultLevel, type VenueLevel } from '../levels';
 import type { VenueInputMessages } from './venueMessages';
 
@@ -12,7 +13,7 @@ import type { VenueInputMessages } from './venueMessages';
 export const VENUE_SEARCH_ID = 'venue-search';
 
 /** A Nominatim result as a search list option: its name, type and OSM id */
-export const osmOption = (
+const osmOption = (
   r: NominatimResult,
   levels: VenueLevel[],
   m: Pick<VenueInputMessages, 'levelLabel'>

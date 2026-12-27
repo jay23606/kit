@@ -7,12 +7,19 @@
  * them on the `StrPost` that draws a post type.
  */
 
+import { deferredUpload } from '@stufftr/local';
 import { prefersUploadLater, rememberUploadLater } from '@stufftr/local/browser';
 import '@stufftr/ui/web/split-button';
 import { spaces } from '@stufftr/local/private';
+import { unencryptedFilesIn, withoutFile } from '@stufftr/posts';
 import { html, nothing, type TemplateResult } from 'lit';
+import { addFilesToComposer } from '../composerFiles';
 import { removeDraft, renderComposerMenu, saveComposerDraft } from '../composerOutbox';
+import { composerSpace } from '../composerSpace';
 import { renderSendAt } from '../composerSubmit';
+import './unencryptedFiles';
+import { otherVersions } from './otherVersions';
+import { postFormat } from './postFormat';
 import { postHiddenParts } from './postHidden';
 import { type JsonPost, toggleJson, unsignedEvents } from './postJson';
 import { lastingPostType } from './postManifest';
@@ -32,6 +39,7 @@ export interface OutboxPost extends HTMLElement {
   space?: string;
   postType?: string;
   dTag?: string;
+  aiDraft?: boolean | undefined;
   _m: PostMessages;
   _busy: boolean;
 }
@@ -44,14 +52,19 @@ export async function saveDraftOf(post: OutboxPost): Promise<string> {
   const manifest = around.map(lastingPostType).find(Boolean) ?? drawn?.post;
   if (!drawn?.runtime || !manifest) return post._m.typeNotLoaded;
   const draftId = around.find((p) => p.draftId)?.draftId;
-  // An edit of an addressable post stays one: the draft keeps its d-tag (review on #705)
-  const { dTag } = postSettings(postPublishing(post));
+  // An edit of an addressable post stays one: the draft keeps its d-tag (review on #705), and
+  // where it goes: its private space, or everyone on a page with a group (#785)
+  const publishing = postPublishing(post);
+  const { dTag, aiDraft } = postSettings(publishing);
+  const space = publishing?.space;
   // Who is signed in, found as publishing finds it: the signer is asked (#691)
   const item = await saveComposerDraft({
     manifest,
     formData: postValuesOf(drawn),
     draftId,
     ...(dTag !== undefined ? { dTag } : {}),
+    ...(space !== undefined ? { space } : {}),
+    ...(aiDraft ? { aiDraft } : {}),
     autoPublish: true,
   });
   if (!item) return post._m.signInToSave;
@@ -68,6 +81,18 @@ export function publishedFromDraft(post: OutboxPost): void {
   for (const p of around) {
     p.draftId = undefined;
     p.sendAt = undefined;
+    p.aiDraft = undefined;
+  }
+}
+
+/** Takes a deleted file out of the post's values (#790) */
+function takeOutFile(post: OutboxPost, url: string): void {
+  const drawn = drawingRender(post);
+  const values = postValuesOf(drawn);
+  for (const [id, value] of Object.entries(withoutFile(values, url))) {
+    if (JSON.stringify(value) !== JSON.stringify(values[id])) {
+      drawn?.runtime?.set(`/post/${id}`, value);
+    }
   }
 }
 
@@ -120,6 +145,32 @@ function menuComposer(post: OutboxPost) {
       // A draft of an addressable post: published under its d-tag again
       if (outer) outer.dTag = value;
     },
+    set space(value: string | undefined) {
+      // A draft goes where it was saved to go (#785); not open here: publishing refuses it
+      post.space = value;
+    },
+    /** The form's values now, e.g. for AI fill, which keeps them (#935) */
+    get values() {
+      return postValuesOf(drawingRender(post));
+    },
+    get format() {
+      return postFormat(post);
+    },
+    // On the app's own `StrPost`, over what its picker had: the app may set it again
+    set format(id: string | undefined) {
+      for (const p of around as (OutboxPost & { format?: string })[]) p.format = undefined;
+      const [last] = around.slice(-1) as (OutboxPost & { format?: string })[];
+      if (last) last.format = id;
+    },
+    get aiDraft() {
+      return around.some((p) => p.aiDraft);
+    },
+    set aiDraft(on: boolean | undefined) {
+      for (const p of around) p.aiDraft = on;
+    },
+    otherVersions: () => otherVersions(postPublishing(post), drawingRender(post)?.post),
+    addFiles: (files: File[]) => addFilesToComposer(post, files),
+    fileOf: (url: string) => deferredUpload(url)?.file,
     restart: (values?: Record<string, unknown>) => restartPost(post, values),
     // An open draft: "Delete draft…" removes it from the outbox and starts the post anew (Q40.4)
     get deleteDraft() {
@@ -171,12 +222,16 @@ const item = (
  * One send button with its options in ▾ (#721): publish now (a chosen time is dropped);
  * "Publish at…" (`schedule`), which shows the time below and "Schedule" on the button; "Save draft" (`drafts`); "On Wi-Fi only" (`uploadLater`); and where it goes: everyone or each open
  * private space, the chosen one on the button ("Publish to Prague punks"). Without options, a
- * plain button
+ * plain button. `warning`: files of a post for a private space that anyone could open (#790)
  */
 export function renderSendButton(
   post: OutboxPost,
   send: SendButton
-): { button: TemplateResult; sendAt: TemplateResult | typeof nothing } {
+): {
+  button: TemplateResult;
+  sendAt: TemplateResult | typeof nothing;
+  warning: TemplateResult | typeof nothing;
+} {
   const around = postsAround<OutboxPost>(post);
   const m = post._m;
   const schedule = around.some((p) => p.schedule);
@@ -185,7 +240,8 @@ export function renderSendButton(
   const wifi = around.some((p) => p.uploadLater);
   const writable = send.where ? spaces().filter((space) => !space.readonly) : [];
   // The post's space, else its page's group (`/host/space`, `postPublishing`)
-  const current = postPublishing(post)?.space ?? '';
+  const publishing = postPublishing(post);
+  const current = publishing?.space ?? '';
   const chosen = writable.find((s) => s.id === current);
   const choose = (space: string) => {
     post.space = space;
@@ -230,6 +286,22 @@ export function renderSendButton(
         ]
       : []),
   ];
+  // Where it really goes: a reply goes to its private post's space
+  const isPrivate =
+    composerSpace({
+      space: publishing?.space,
+      replyToEventId: publishing?.replyTo?.replyToEventId,
+    }) !== '';
+  const open = isPrivate ? unencryptedFilesIn(postValuesOf(drawingRender(post))) : [];
+  // Kept while it is empty: it says what came of deleting the last file
+  const warning = isPrivate
+    ? html`<str-unencrypted-files
+        exportparts="message, button, media"
+        .files=${open}
+        .messages=${m.unencryptedFiles}
+        @str-file-deleted=${(e: CustomEvent<string>) => takeOutFile(post, e.detail)}
+      ></str-unencrypted-files>`
+    : nothing;
   const sendAt = timed ? renderSendAt({ value: post.sendAt, onChange: setSendAt }, m) : nothing;
   const button =
     options.length === 0
@@ -249,5 +321,5 @@ export function renderSendButton(
         >
           ${item(m.publishNow, publishNow)} ${options}
         </str-split-button>`;
-  return { button, sendAt };
+  return { button, sendAt, warning };
 }

@@ -56,6 +56,7 @@ export {
   onListPublished,
   removeFromList,
 } from './lists';
+export { loadViewedLists, type ViewedLists } from './viewLists';
 export {
   BOOKMARK_LISTS,
   BOOKMARK_SET_KIND,
@@ -71,9 +72,4 @@ export {
 } from './types';
 
 // Register the list field plugin and its saving (the /web entry adds its input)
-import { listFieldPlugin, listSaveAction } from './listField';
-import { registerAction } from '@stufftr/plugins/actions';
-import { registerField } from '@stufftr/plugins/fields';
-
-registerField(listFieldPlugin);
-registerAction(listSaveAction);
+import './registerList';

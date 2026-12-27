@@ -7,10 +7,12 @@
  * `@city` and `@name` are derived from the picked venue's address.
  */
 
+import { geohashOfTags, metresBetween } from '@stufftr/core/helpers/geohash';
 import { parseAddress } from '@stufftr/core/nostr/address';
 import { getManifest, type ManifestReference } from '@stufftr/manifest/registered';
 import type { NostrPostManifest, PostField } from '@stufftr/manifest/types';
-import { metresBetween, placeNameKey } from '@stufftr/map';
+import type { OsmElement } from '@stufftr/map';
+import { placeNameKey } from '@stufftr/map';
 import { decodeGeohash } from '@stufftr/plugin-geo';
 import {
   type EntityTypeAffixes,
@@ -22,7 +24,6 @@ import {
 import type { VenueData } from './core';
 import { venueSettings } from './googleEmbed';
 import { geohashTags } from './levels';
-import type { OsmElement } from './osm';
 
 export const OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright';
 const OSM_SOURCE = 'OpenStreetMap';
@@ -30,7 +31,7 @@ const OSM_SOURCE = 'OpenStreetMap';
 type Tag = [string, ...string[]];
 
 /** `["source", "OpenStreetMap", <copyright URL>, "node/123/v42"]`: attribution + imported version */
-export const osmSourceTag = (osm: OsmElement): Tag => [
+const osmSourceTag = (osm: OsmElement): Tag => [
   'source',
   OSM_SOURCE,
   OSM_COPYRIGHT_URL,
@@ -48,7 +49,7 @@ export const osmSourceKey = (field: NostrPostManifest['fields'][number]): string
   (field.input?.sources as { osm?: unknown } | undefined)?.osm as string | undefined;
 
 /** Ids of the manifest fields that are filled from OSM */
-export const osmSourcedFieldIds = (manifest: NostrPostManifest): string[] =>
+const osmSourcedFieldIds = (manifest: NostrPostManifest): string[] =>
   manifest.fields.filter((f) => osmSourceKey(f)).map((f) => f.id);
 
 const street = (venue: VenueData, osm: OsmElement | null): string | undefined => {
@@ -115,7 +116,7 @@ export const venuePageRequired = (field: PostField, input: Record<string, unknow
  * `configureVenuePlugin({ createPages })` (e.g. `false` for imports), else the declaration's
  * `input.default`, else yes
  */
-export const createsVenuePages = (input: Record<string, unknown> = {}): boolean =>
+const createsVenuePages = (input: Record<string, unknown> = {}): boolean =>
   venueSettings().createPages ?? input.default !== false;
 
 /**
@@ -170,9 +171,7 @@ export function venueEntityTags(venue: VenueData, osm: OsmElement | null): Tag[]
 
 /** What publishing a review should do with the venue's entity */
 export type EntitySyncAction =
-  | { kind: 'create' }
-  | { kind: 'update'; base: WikiEvent }
-  | { kind: 'none'; base: WikiEvent };
+  { kind: 'create' } | { kind: 'update'; base: WikiEvent } | { kind: 'none'; base: WikiEvent };
 
 /**
  * Create the entity if missing; update it when OSM changed since the version
@@ -192,7 +191,7 @@ export function entitySyncAction(
 }
 
 /** How close (m) a venue page must be to count as the same place by its name */
-export const SAME_VENUE_METERS = 300;
+const SAME_VENUE_METERS = 300;
 
 /**
  * Whether a venue page is this venue's though its IDs differ (picked from another source, e.g.
@@ -204,9 +203,7 @@ export function isSameVenueByName(event: WikiEvent, venue: VenueData): boolean {
   const key = placeNameKey(venue.name?.split(',')[0] ?? '');
   const title = event.tags.find((t) => t[0] === 'title')?.[1] ?? '';
   const isHub = event.tags.some((t) => t[0] === 'i' && /^(osm|gplace|gcid|geo):/.test(t[1] ?? ''));
-  const geohash = event.tags
-    .filter((t) => t[0] === 'g' && t[1])
-    .reduce((longest, t) => ((t[1] ?? '').length > longest.length ? (t[1] ?? '') : longest), '');
+  const geohash = geohashOfTags(event.tags);
   if (!key || !isHub || !geohash || !venue.geohash) return false;
   if (placeNameKey(title.replace(/\s*\([^)]*\)\s*$/, '')) !== key) return false;
   const at = decodeGeohash(geohash);

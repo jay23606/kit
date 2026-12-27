@@ -59,11 +59,15 @@ export const lockFilters: SchemaObject = {
 };
 
 /** The inputs of a list's source and heading, as a feed, a gallery and an agenda take them */
-export const listSourceInput: Record<string, JsonSchema> = {
+export const listSourceInput = {
   label: { type: 'string', description: "The list's heading" },
   postType,
   authors: people,
-  kinds: { type: 'array', items: { type: 'integer' } },
+  kinds: {
+    type: 'array',
+    items: { type: 'integer' },
+    description: 'Event kinds: posts of any of them',
+  },
   tags,
   manifests: { ...texts, description: 'Manifest ids: posts made with any of them' },
   links: {
@@ -71,6 +75,9 @@ export const listSourceInput: Record<string, JsonSchema> = {
     description:
       'Addresses, event ids or i values (NIP-73) the posts link to, any of them (an entity page: `{"$state": "/host/event/links"}`)',
   },
-  relays: texts,
+  relays: {
+    ...texts,
+    description: "Relay URLs it reads from; default: the authors' relays (NIP-65) and the app's",
+  },
   lockFilters,
-};
+} satisfies Record<string, JsonSchema>;

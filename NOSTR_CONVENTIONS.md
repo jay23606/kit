@@ -1,5 +1,7 @@
 # Nostr Conventions
 
+<!-- #region body -->
+
 What stufftr writes to Nostr beyond the NIPs, and what other clients see of it.
 Standard usage (NIP-01, 09, 10, 23, 27, 32, 51, 52, 54, 73, 78, 98) is described where it's used: [MANIFEST.md](./MANIFEST.md), the package READMEs.
 This file lists only our own tags, values and formats, so that other apps can read our events and so we know what can surprise other clients.
@@ -159,6 +161,8 @@ Version 1:
 - **The event** is a normal signed one with the `-` tag (NIP-70), so relays refuse it if it gets out.
 - **Its wrapper** is a kind 30078 event signed with a key of the space, with one tag: `["d", "stufftr/private/<hex>"]`, the first 16 bytes of an HMAC-SHA256 (content key) of the event's id, or of `kind:pubkey:d` if it's replaceable.
   Content: `{"v":1,"g":<generation>,"c":<NIP-44 payload of the event's JSON>}`.
+  A reader refuses a wrapper whose `d` isn't the one of the event inside (#778), so a member can't put one event in another's row.
+  Every member holds the keys, though: any member can still empty another's row, or put back an older version of it they saw.
 - **Keys**, each generation from one 32-byte secret: HKDF-SHA256 without salt, info `stufftr/private/v1/<generation>/` and `content`, `wrapper`, `owner` or `kept`.
   Test vectors: `packages/local/src/private/private.test.ts`.
   Before the rename (#648) the d-tag prefix and the info started with `nostr-post/`; those keys and wrappers aren't read anymore.
@@ -167,6 +171,10 @@ Version 1:
   Once the current generation holds a kept value, older generations' copies of it don't count, whatever their date: `created_at` is the writer's to choose.
   So a kept value nobody has moved to the current generation yet can still be forged, by someone removed who keeps the old secret, until a member's app moves it.
   Someone removed still has the old secret, so what they write with it later is ignored, while an offline member's write from before the change is kept.
+
+- **An encrypted photo or file** of a private post (#790) is linked as `https://<server>/<sha256 of the encrypted bytes>#aes-gcm.<key>.<nonce>.<extension>`, wherever the post has its URL (a tag, the text, the JSON): AES-GCM with a 32-byte key and a 12-byte nonce of its own, both in hex, the extension of the file inside.
+  A browser doesn't send what follows the `#`, so the server gets neither the key nor what kind of file it is.
+  Chats carry the same in tags instead (NIP-17 kind 15).
 
 ## Chat messages
 
@@ -178,3 +186,5 @@ Version 1:
   The keys' data is `{ secrets, members, history?, space? }`: the ring, who was in the group, since when history is shared, and the space's lasting id.
   In a group with admins (Marmot) only admins' keys are written with; in a NIP-17 group (no admins), any member's.
   NIP-17 groups send them gift-wrapped like any message (#720); a group with fewer members is a new conversation, and the keys sent there keep `space`.
+
+<!-- #endregion body -->

@@ -1,5 +1,7 @@
 # Plugins
 
+<!-- #region body -->
+
 A **plugin** is anything a package or an app registers with `@stufftr/plugins`, by id.
 There are four sorts:
 
@@ -649,7 +651,7 @@ Triggers, each with its own context (typed variants in `@stufftr/plugins/actions
 
 Places:
 
-- `field-toolbar` (`ToolbarAction`): `buttons(field)` in the toolbar of the text the field is attached to. Their context (and paste and drop's) says whether the post offers "On Wi-Fi only" (`uploadLater`).
+- `field-toolbar` (`ToolbarAction`): `buttons(field)` in the toolbar of the text the field is attached to. Their context (and paste and drop's) says whether the post offers "On Wi-Fi only" (`uploadLater`) and whether it can go to a private space, so its files may wait to be encrypted (`encryptFiles`, #790).
   FieldAction: `{ id, icon, label, onClick(ctx), setting?, runLabel?, onDropFiles?, dropLabel? }`; with a `setting` the button opens `<str-field-action-panel>` (a drop zone and a choice, e.g. the media plugin's photo quality).
 - `event-header`: a control shown with events made with the manifests `matches` accepts, a custom element with `target` (the event's address, e.g. `30818:<pubkey>:<d-tag>`, or its id) and `manifest` properties.
   `StrPost`'s card (in its header), the wiki page's `StrWikiHeader` (next to the title) and the venue view show them (`actionsFor('event-header', manifest)`); the list plugin's Save button, for manifests with `lists`, is one.
@@ -667,7 +669,7 @@ Places:
 
 ## Components
 
-`registerComponent({ id, version?, input, output, tagName, properties?, events?, slots?, scope?, viewOnly?, takesMode?, load? })` (`@stufftr/plugins/components`): an element a [dashboard](./MANIFEST.md#dashboards) places by registry id (ADR-0010, ADR-0016, ADR-0022); each platform registers its own implementation under the same id.
+`registerComponent({ id, version?, input, output, tagName, properties?, events?, slots?, scope?, viewOnly?, wholePage?, takesMode?, load? })` (`@stufftr/plugins/components`): an element a [dashboard](./MANIFEST.md#dashboards) places by registry id (ADR-0010, ADR-0016, ADR-0022); each platform registers its own implementation under the same id.
 Renaming an id or an input is a breaking change.
 
 A spec names a component by its type: `Str` and the registry id without `str-` in PascalCase (`str-date-picker` → `StrDatePicker`; a field `stars` → `StrStars`, #693).
@@ -680,14 +682,23 @@ registerComponent({
   id: 'my-genres',
   tagName: 'my-genre-filter',
   load: () => import('./genreFilter'), // defines the element, when a dashboard first places it
-  input: strictInput({ options: { type: 'array' }, value: { type: 'string' } }),
+  input: strictInput(
+    {
+      options: { type: 'array', description: 'The genres to choose from' },
+      value: { type: 'string', description: 'The chosen genre' },
+    },
+    { description: 'A choice of genres for a page of posts' }
+  ),
   output: { type: 'object', properties: { value: { type: 'string' } } },
   events: { value: 'my-genre-change' }, // the event's detail has `value`
 });
 ```
 
 - `input`: JSON Schema of an object, strict (`additionalProperties: false`): a prop the schema doesn't name is an error in a spec.
-  `strictInput(properties, { required?, bindable? })` makes one and marks the props a spec may bind to state with `x-bindable: true` (all, unless `bindable` lists them).
+  A prop with `[PRIVATE]: true` (`x-private`, exported beside `strictInput`) takes a value that is the reader's own, such as the open chat: see [private values](MANIFEST.md#private-values).
+  Mark one only when the component gives the value to nobody.
+  `strictInput(properties, { required?, bindable?, description? })` makes one and marks the props a spec may bind to state with `x-bindable: true` (all, unless `bindable` lists them); `description` says what the component is.
+  Give every prop a `description` too: the manifest JSON Schema, editors, AI agents and the docs' component pages show them, and a test of `@stufftr/cdn` fails for a prop without one.
   The pieces several components share are in `@stufftr/plugins/contractSchemas` (`text`, `texts`, `tags`, `people`, `postType`, `lockFilters`, `schemaObject`; a list's source as `listSourceInput`, its relay filters from `listElementFilters` of `@stufftr/manifest/listFilters`).
   Each input is set as the element's property of that name, or as what `properties(input, { id })` returns (`id`: its element's id in the spec, e.g. a tab's id in its tabs).
   Name only what is safe to take from anyone (no HTML, no handlers).
@@ -695,6 +706,7 @@ registerComponent({
   An event without an output is a gesture a spec can handle in `on` (a button's `press`).
 - `slots`: where its children go (`default` for `children`, others by name, as `StrSplit`'s `start` and `end`).
 - `scope`: `post` or `dashboard` for a component with its own state (`StrPost`, `StrDashboard`).
+- `wholePage`: the prop with which it changes the whole page (`StrThemeEditor`'s `apply`); an element with it is drawn only where the manifest is the page, not inside an app or another manifest.
 - `viewOnly`: it shows posts and has no part in composing one (a feed, an agenda): drawn as nothing in compose mode.
 - `takesMode`: it gets the mode it's drawn in as `mode` (`compose`, `edit`, `view`), as a post does: `StrDisclosure` shows its content open in view mode.
 - `version`: its contract's version, default `"0.1"`; a breaking change raises it and registers a migration ([contracts](#contracts)).
@@ -705,10 +717,12 @@ registerComponent({
 
 | Registered by | Ids |
 | --- | --- |
-| `@stufftr/web/components` | Layout: `str-split`, `str-tabs`, `str-menu`, `str-section`, `str-drawer`. Controls: `str-button`, `str-combo`, `str-date-picker`. Posts: `str-feed`, `str-gallery` (composing is `StrPost`'s, `str-post` with `postType`) |
+| `@stufftr/web/components` | Layout: `str-split`, `str-tabs`, `str-menu`, `str-app-nav`, `str-section`, `str-drawer`. Controls: `str-button`, `str-combo`, `str-date-picker`. The reader's device: `str-post-local`. Posts: `str-feed`, `str-gallery` (composing is `StrPost`'s, `str-post` with `postType`) |
 | `@stufftr/render/renderComponents` (contracts) and `@stufftr/web/components` (their elements) | `str-post` (`StrPost`, element `<str-post>`), `str-dashboard`, `str-aggregate` |
 | `@stufftr/web/built-in-fields` | The built-in inputs as fields: `text`, `number`, `select` (`options` `[{ value, label }]`), `checkbox` (`StrText`, `StrNumber`, `StrSelect`, `StrCheckbox`); `BUILT_IN_FIELDS` |
 | `@stufftr/calendar/components` | `str-agenda`, `str-event` |
+| `@stufftr/chat/components` | `str-chat`, `str-chat-panel` |
+| `@stufftr/map/components` | `str-map`, `str-map-settings` |
 | `@stufftr/article/components` | `str-article` |
 | `@stufftr/list/components` | `str-list-view` |
 | `@stufftr/wiki/components` | `str-wiki-page` |
@@ -718,6 +732,7 @@ registerComponent({
 | `str-split` | `orientation`, `startSize`, `endSize`, `startMin`, `endMin`, `startMax`, `endMax`, `fixed`, `collapsible`, `collapsed`; slots `start`, `end` | `collapsed` |
 | `str-tabs` | `tabs` (`[{ id, label, icon?, disabled? }]`, or `StrSection` children), `selected`, `align`; a slot per tab id | `selected` |
 | `str-menu` | `selected`; its `StrSection` children as a menu beside them (`<str-section-menu>`), sub-sections as sub-entries | `selected` |
+| `str-app-nav` | `chats`, `manifests` (`[{ src, label?, icon? }]`), `chat`, `manifest`, `section`, `pinned`, `folded` | `chat`, `manifest`, `section`, `pinned`, `folded` |
 | `str-section` | `label`, `icon`, `disabled`; its children are its content; its element id is its anchor and its id in `selected` | |
 | `str-button` | `label`, `icon`, `variant` (`filled`, `outlined`, `text`), `disabled`; event `press` | |
 | `str-drawer` | `items` (as `tabs`), `selected`, `open`, `position`, `label`, `keepOpen` | `selected`, `open` |
@@ -727,10 +742,13 @@ registerComponent({
 | `str-gallery` | As `str-feed` (no comments or reactions), and `self`: an address or event id whose own media come first (on an entity page `/host/event`); shows the posts' photos and videos (`<str-post-gallery>`, with `<str-media-gallery>` of `@stufftr/plugin-media`, loaded by its stub); view only | |
 | `str-post` | A post's scope: its fields as children, and its contract: `rules` (names of the envelope's, or rules written whole), `output`, `publishFormats`, `actions`, `linkManifest`, `lists`, `listType`, `wikiConfig`, `constants`, `alt`; `postType` (a manifest's address: that post type's body); in view mode one post by `address`, with `thread`, `hideSections`, `relays`; event `submit` (runs `publish` unless `on.submit` says otherwise) | |
 | `str-aggregate` | `aggregate` (its numbers), `postType`, `manifests`, `links`, `authors`, `kinds`, `tags` (its own query for all of the source's posts), `maxEvents` (default 500; a count then shows as "500+"), `hideEmpty`, `relays`; view only | `result` (the numbers by `as`) |
-| `str-dashboard` | `src` (a page's address), `relays`: another page, with its own state | |
+| `str-dashboard` | `src` (a page's address), `section`, `relays`: another page, with its own state | |
 | `str-agenda` | `postType`, `manifests`, `links` (as `str-feed`), `from`, `days`, `view`, `timeZone`, `eventZones`, `authors`, `tags`, `kinds`, `calendar`, `relays`, `lockFilters`; view only; removable filters as `str-feed` | `from`, `view` |
 | `str-event`, `str-article` | `address`, `thread`, `relays` | |
 | `str-list-view` | `address`, `relays` | |
+| `str-chat` | `conversation` (its id), `heading`, `mode`; nothing out: which chat is open is the reader's own | |
+| `str-chat-panel` | `layout`, `create`, `mode`; nothing out | |
+| `str-post-local`, `str-map-settings` | none | |
 | `str-wiki-page` | `address` or `entityId`, `hideSections`, `relays` | |
 
 `authors` takes pubkeys and addresses of lists of people (`30000:…`); `tags` takes values by tag name (`{ "t": "punk" }`).
@@ -794,3 +812,5 @@ If your plugin needs a custom type that doesn't fit these, you have two options:
 
 The coordinator calls `serializeTagValue()` which handles primitives and known objects (like `{lat, lon}`).
 For completely novel structures, your plugin's `serializeValue` ensures proper tag storage, and `deserializeValue` reconstructs the typed value when viewing.
+
+<!-- #endregion body -->

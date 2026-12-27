@@ -27,9 +27,9 @@ export const tryParseJsonObject = (s: string): unknown => {
 export const parseUpdateComment = (
   content: string
 ): { fieldId: string; rawValue: string } | undefined => {
-  const match = content.trim().match(UPDATE_COMMENT_PATTERN);
-  if (!match) return undefined;
-  return { fieldId: match[1].trim(), rawValue: match[2].trim() };
+  const [, fieldId, rawValue] = content.trim().match(UPDATE_COMMENT_PATTERN) ?? [];
+  if (fieldId === undefined || rawValue === undefined) return undefined;
+  return { fieldId: fieldId.trim(), rawValue: rawValue.trim() };
 };
 
 /** Returns true if every non-empty line in the content is an update-comment line. */
@@ -45,6 +45,17 @@ const parseBoolean = (rawValue: string): boolean | undefined => {
   return undefined;
 };
 
+/**
+ * A number or boolean field's value from the text an event or update comment has it as; undefined
+ * when the text is none, or the field is of another type
+ */
+export const parseScalar = (field: PostField, rawValue: string): number | boolean | undefined => {
+  if (field.type === 'boolean') return parseBoolean(rawValue);
+  if (field.type !== 'number') return undefined;
+  const parsed = Number(rawValue);
+  return Number.isFinite(parsed) ? parsed : undefined;
+};
+
 /** Values given as one comma-separated text */
 const splitList = (rawValue: string): string[] =>
   rawValue
@@ -58,12 +69,9 @@ const parseFieldValue = (
   existingTagCount: number
 ): string | number | boolean | string[] | undefined => {
   switch (field.type) {
-    case 'number': {
-      const parsed = Number(rawValue);
-      return Number.isFinite(parsed) ? parsed : undefined;
-    }
+    case 'number':
     case 'boolean':
-      return parseBoolean(rawValue);
+      return parseScalar(field, rawValue);
     case 'enum':
       return matchFieldOption(field, rawValue)?.value;
     case 'string[]':

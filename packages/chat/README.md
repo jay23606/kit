@@ -1,11 +1,16 @@
 # @stufftr/chat
 
+<!-- #region intro -->
 Private chats, groups and public channels on Nostr, for any app.
 The main entry has no UI and no browser code; `/web` has the elements, `/react` their components.
 
+```bash
+npm install @stufftr/chat
+```
+
 | Transport | Protocol | Protection |
 | --- | --- | --- |
-| `marmot` | Marmot (MLS groups), **experimental**; from [`@stufftr/chat-marmot`](../chat-marmot/README.md) | High: end-to-end encrypted, and old messages stay safe if a key leaks |
+| `marmot` | Marmot (MLS groups), **experimental**; from [`@stufftr/chat-marmot`](https://github.com/stufftr-org/kit/blob/main/packages/chat-marmot/README.md) | High: end-to-end encrypted, and old messages stay safe if a key leaks |
 | `nip17` | NIP-17 private messages | Basic: end-to-end encrypted |
 | `nip28` | NIP-28 public channels | Public: anyone can read |
 | `nip29` | NIP-29 relay groups, on a public `wss://` relay | Public: the relay decides who reads |
@@ -21,6 +26,7 @@ if (opened.type === 'open') {
 ```
 
 `signer` signs and encrypts as one account (`ChatSigner`: `getPublicKey`, `signEvent`, `nip44`).
+<!-- #endregion intro -->
 
 ## The chat
 
@@ -42,6 +48,7 @@ Elsewhere (`'message'`: NIP-17, channels, relay groups) it's the user's own choi
 The chat removes what's due from the store and its history.
 `expiresAt(message, conversation)` says when.
 
+<!-- #region security -->
 **Security.** A private chat uses the most secure transport everyone has.
 When someone lacks it, the user decides (`choose` returns `needsChoice`): it never gets weaker silently.
 `minSecurity` and `allowDowngrade` limit the choice, `setDefaultTransport` is the user's own default.
@@ -51,9 +58,14 @@ A channel of a community (`conversation.community`) is never "the chat with thes
 
 An invite link never joins by itself. `openConversation` returns `{ type: 'notJoined', transport, target }` for it, and the app calls `chat.open(transport, target)` once the user clicked. Where `minSecurity` asks for more than its transport gives, it's an error. `target` holds the link's secret: don't show, log or keep it.
 `chat.preview(transport, target)` says what it leads to, without joining.
-[examples/communities](../../examples/communities) has a transport with all of this in one file.
+[examples/communities](https://github.com/stufftr-org/kit/tree/main/examples/communities) has a transport with all of this in one file.
+<!-- #endregion security -->
 
 A transport may change a message on the way (its time, so its id). `send` then returns it as it went out; the chat shows that one, and a reaction, edit or reply the user made meanwhile waits for the final id.
+**The chats as entries of a menu.** `chatEntries(list, { messages, self, … })` turns the chat's list into plain data for a menu of your own (`MenuEntry` of `@stufftr/plugins/menu`): a row per chat, a community with its channels and threads as `children`, each with what its "⋯" menu offers (`chatActions`).
+An entry's id is a chat's, or a thread's: `chatEntryTarget(id)` gives `{ conversation, thread? }`, `chatEntryId` makes one.
+`chatMenuSource()` of `@stufftr/chat/browser` keeps them up to date and does what the user picks; it's what `<str-app-nav>` uses.
+
 `pubkeysFromText(text)` reads the people a typed text names (hex keys, `npub`s, `nprofile`s, separated by spaces, commas or `+`; each person once), or undefined when something in it isn't a person; one person's pubkey is `toPubkey` of `@stufftr/signer`.
 
 **Public channels.** The user can hide a message or a person for themselves (`hide`, `mute`; NIP-28), in the message's menu.
@@ -88,7 +100,8 @@ A plain "Reply" quotes, as in every chat; "Reply in thread" opens the thread in 
 The user is in the threads they started, wrote in, or joined with the thread's menu (`joinedThreads`, and `threads` of `chat.list()`).
 Each keeps its own read marker and draft, and only these notify.
 After leaving one, only writing in it again joins again.
-Joining and leaving is kept with the chat's settings and tells nobody.
+Its "⋯" menu, the same in the open thread and in the list (`threadActions`), mutes it (its replies don't notify, the user stays in it), leaves or joins it, and shows the details of its first message.
+This is kept with the chat's settings and tells nobody.
 
 ## Typed messages, actions and views
 
@@ -221,6 +234,7 @@ Without a browser, `chatHistory(chat, { open, settings })` does the same for one
   Turn on · Not now; Not now hides it for a week).
 
 **Several accounts.** `createAccounts` (`@stufftr/signer`) lists them and gives each a signer; `bunkerBackend` (`@stufftr/signer/bunker`) adds NIP-46 bunkers, which also answer for accounts that aren't active.
+A backend's `forget(account)` runs when an account is removed or added again with another connection: the bunker's connection closes (a reconnect is used at once), and signers handed out for it before stop signing. The bunker's approval page reaches `onAuth` only as an `https:` URL (`isApprovalUrl`).
 The page's own signer has one account at a time.
 `<str-account-switcher>` (`@stufftr/ui/web/account-switcher`) shows them.
 [examples/chat-pwa](../../examples/chat-pwa) puts it together.
@@ -229,28 +243,40 @@ Without sync they stay on the device, for the next sign-in.
 
 ## `/web`
 
+<!-- #region elements -->
 ```html
 <str-chat-panel layout="auto"></str-chat-panel>
 <str-chat members="npub1…" heading="Ask us"></str-chat>
 <str-chat transport="nip28" target="<channel id>" mode="read"></str-chat>
 ```
+<!-- #endregion elements -->
 
+- In a manifest: `StrChatPanel` and `StrChat` (`@stufftr/chat/components`; the CDN's `dashboard` part has them).
+  A manifest names a chat by its id, never by people or a link, and never learns which chat is open.
 - `<str-chat-panel>`: the list and the open chat, beside each other or one at a time.
-- `<str-chat-list>`: the list.
+- `<str-chat-list>`: the list: an app's menu (`<str-app-nav>` of `@stufftr/web`) in its flat form, with the chats as its only page.
+  Pinned chats are on top; a pinned channel is there too, and stays in its community.
   Fires `chat-select`, then `chat-thread` (the id of the thread's first message) when it was a thread, or `chat-message` (its id) for a message found in "Details"; `chat-left` when the user left one there.
-  Each chat, channel and community has a "⋯" menu that acts on it without opening it: pin, mute, mark as unread, archive and Details.
-  Chats that belong together, today a community's channels, are a `<str-tree>`, each with the threads the user is in and what is unread; folding is kept with the user's settings (`chatListEntries` groups the rows).
-  Its New chat picks people with `<str-people-search>` (`@stufftr/plugin-profile`): the people of the user's chats first, then those they follow, then found by name; a pasted `npub` or hex key works too.
+  Each entry has a "⋯" menu that acts on it without opening it. A chat's or channel's is the same as in its open chat (`chatActions`): pin, mute, mark as unread, archive, search and Details.
+  A community is a tree of its channels, each with the threads the user is in and what is unread; folding is kept with the user's settings.
+  Its New chat picks people in a `<str-search-box>` with `peopleSearch` (`@stufftr/plugin-profile`): the people of the user's chats first, then those they follow, then found by name; a pasted `npub` or hex key works too.
   "Note to self" starts a chat only the user reads.
 - `<str-chat>`: one chat.
   Fires `chat-open`, `chat-left` and `chat-thread` (the id of the thread's first message, or empty for the channel).
   Public ones can be read without signing in.
+  `showMessage(id)` goes to a message of its `conversation`, also while that is still opening: what an app with its own menu does on `chat-message`.
+  In test mode (`setDryRun`) messages aren't sent: they show "Not sent, test mode is on" with "Try again".
 - `<str-community-preview>`: what an invite link leads to: `.community` (`{ title, picture?, about? }`), `pending`, `error`.
   Fires `str-join` and `str-cancel`.
   `<str-chat target="<link>">` and New chat's "Open an invite link" show it; only its Join joins.
 - `<str-chat-person>`: a person's details (`pubkey`, `.chat`): picture, nickname and profile name, NIP-05, npub to copy, the chats with them and mute.
   Fires `chat-open-id` with a chat's id.
   A message's author and the people in "Details" open it.
+- The list's parts, for an app that puts its own together; each takes `.chat` and `.messages`, else the page's chat:
+  - `<str-chat-new>`: "New chat" with its dialogs (`create`, `min-security`; `show(person?)` opens it, with a person picked; `no-button`: only the dialogs, for a menu with its own "New"). Fires `chat-select`, and `chat-starting` (true, then false) while a chat is started.
+  - `<str-chat-notices>`: messages to unlock, sync, another device to add; nothing when there is nothing to do. `starting` says that a chat is being started.
+  - `<str-chat-list-details>`: "Details" of the chat or community whose entry's id is in `.action` (`{ id, action }`).
+- `@stufftr/chat/menu` (import it for its effect) shows the chats in an app's menu, `<str-app-nav>` of `@stufftr/web`, in the section that places the chat list.
 - `<str-chat-details>`: [Details](#details) of a community, chat, message or person, a panel at the side and on a phone a page; the list and the chat show it.
 
 | Attribute | On | Values |
@@ -338,11 +364,14 @@ registerAction<PanelRow>({
 
 `isShown` only hides a row: a role can go while the panel is open, so `run` checks the rights again and returns an error, which the panel shows.
 A transport calls `onChange` when the user's rights change.
-[examples/communities](../../examples/communities) shows both kinds.
+[examples/communities](https://github.com/stufftr-org/kit/tree/main/examples/communities) shows both kinds.
 
 ## `/react`
 
-`NostrChat`, `NostrChatList` and `NostrChatPanel` take the same options as properties (`minSecurity`, `onOpen`, `onSelect`…).
+- `StrChat` (`<str-chat>`, `onOpen`, `onLeft`, `onThread`): One chat; `onThread` gets the id of the thread’s first message, or empty for the channel
+- `StrChatList` (`<str-chat-list>`, `onSelect`, `onThread`, `onMessage`, `onLeft`): The account’s chats
+- `StrChatPanel` (`<str-chat-panel>`): The list and the open chat
+
 In plain HTML, use the [CDN bundle](../cdn/README.md#chat).
 
 ## Limits

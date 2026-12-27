@@ -13,7 +13,7 @@ import { StrElement, strStyles } from '@stufftr/ui/web';
 import '@stufftr/ui/web/segmented';
 import { html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import type { EvolustrSync, SyncState, VaultChoice } from '../evolustr/evolustrSync';
+import type { EvolustrSync, SyncState, VaultChoice } from '../evolustr/syncTypes';
 import { ensureKeepPrompt } from './keep';
 import { DEFAULT_SYNC_MESSAGES, type SyncMessages } from './syncMessages';
 import { syncStyles } from './syncStyles';
@@ -208,12 +208,14 @@ export class NostrPostSync extends StrElement {
     const sync = this.sync;
     if (s.state === 'off') {
       return html`<span>${m.off}</span>
+        <span class="note" part="hint">${m.notBackup}</span>
         <div class="str-toolbar" part="actions">${this._button(m.turnOn, () => sync?.turnOn(), true)}</div>`;
     }
     if (s.state === 'connecting') return this._renderConnecting(s);
     if (s.state === 'signedOut') return html`<span class="note" part="hint">${m.signedOut}</span>`;
     if (s.state === 'ready') {
       return html`<span>${m.ready(s.status?.level === 'strong')}</span>
+        <span class="note" part="hint">${m.notBackup}</span>
         ${this._renderParts()} ${this._renderSecrets(s.status?.level === 'strong')}
         <div class="str-toolbar" part="actions">${this._button(m.turnOff, () => sync?.turnOff())}</div>`;
     }

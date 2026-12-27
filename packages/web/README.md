@@ -1,11 +1,36 @@
 # @stufftr/web
 
 The Lit components of stufftr: posts (composed, edited and shown by `StrPost`), feeds, threads, the field frames, and the elements that draw a manifest's json-render spec.
-Their logic is in the framework-free packages below it (`@stufftr/posts`, `@stufftr/manifest`, `@stufftr/render`); see [USAGE_GUIDE.md](../../USAGE_GUIDE.md) and [PLUGINS.md](../../PLUGINS.md).
+Their logic is in the framework-free packages below it (`@stufftr/posts`, `@stufftr/manifest`, `@stufftr/render`); see [Posts and feeds](https://stufftr.org/kit/docs/guide/posts) and [Plugins](https://stufftr.org/kit/docs/guide/plugins).
+
+```bash
+npm install @stufftr/web
+```
+
+A post form and a feed, in any page or framework:
+
+```ts
+import '@stufftr/web';
+
+document.body.insertAdjacentHTML(
+  'beforeend',
+  '<str-post mode="compose"></str-post><str-post-feed kinds="[1]" limit="20"></str-post-feed>'
+);
+```
+
+The main entry has all elements of posts. For less, import only what a page shows:
+
+| Entry | Has |
+| --- | --- |
+| `@stufftr/web/post` | `<str-post>` |
+| `@stufftr/web/feed` | `<str-post-feed>` (and `<str-post>`, which draws its posts) |
+| `@stufftr/web/gallery` | `<str-post-gallery>` |
+| `@stufftr/web/standard-fields` | the fields of a normal note (hashtags, media, people, references), loaded when used. `/post` and `/feed` don't register them: import it too, or a note's media field can't be shown |
+| `@stufftr/web/composer-defaults` | `setComposerDefaults`: what every form offers from the outbox; no elements |
 
 ## Rendering a spec: `@stufftr/web/render`
 
-`<str-render>` draws a json-render spec (`@stufftr/render`'s runtime, catalog and checks) with the registered components; `@stufftr/web/components` registers `StrPost`, `StrDashboard` and `StrAggregate` with their elements, and `@stufftr/ui`'s layout and controls (`StrSplit`, `StrTabs`, `StrMenu`, `StrSection`, `StrGrid`, `StrDrawer`, `StrButton`, `StrCombo`, `StrDatePicker`) and theme editor (`StrThemeEditor`), each loaded where a spec places one.
+`<str-render>` draws a json-render spec (`@stufftr/render`'s runtime, catalog and checks) with the registered components, on [`@stufftr/json-render-lit`](../json-render-lit/README.md)'s drawing; `@stufftr/web/components` registers `StrPost`, `StrDashboard` and `StrAggregate` with their elements, and `@stufftr/ui`'s layout and controls (`StrSplit`, `StrTabs`, `StrMenu`, `StrSection`, `StrGrid`, `StrDrawer`, `StrButton`, `StrCombo`, `StrDatePicker`) and theme editor (`StrThemeEditor`), each loaded where a spec places one.
 
 ### `<str-render>`
 
@@ -47,7 +72,9 @@ document.body.append(el);
   It takes `.field`, `.value`, `.error` and `.mode`, and fires the field's `str-value-changed`; parts `label`, `hint`, `input`, `toolbar`, `error`.
 - `<str-post-fields>` (a manifest's fields as a form, without publishing: presets, a post's options, a group's rows) draws each field in the same frame.
 - The root post's fields get their entry of the loader's field list as `.field` (a group's with its rows).
-- A component that is `viewOnly` (a feed, an agenda, `StrAggregate`) is drawn as nothing in compose mode.
+- A component that is `viewOnly` (a feed, an agenda, `StrAggregate`) is drawn as nothing in compose mode, and so is an element whose event runs `composeLinked` ("Add"): the page it would link isn't published yet.
+- A `StrPost` a page places without an `address` is a form: `<str-post>` in compose mode, also when `/host/mode` is `view`, reading the page's `/host` with its own mode ([manifest reference](https://stufftr.org/kit/docs/reference/manifest#dashboards)).
+  One written inline needs `postTypes` on the `<str-render>` (`inlineParts` of `@stufftr/render/postTypePart`), which `<str-dashboard>` passes.
 - A component registered as a stub is loaded before its first element is drawn.
 - Shown as errors in the element:
   - an element type without a component;
@@ -67,12 +94,13 @@ document.body.append(el);
 
 Properties: `spec`, `host`, `state` (merged over the spec's at the start; later changes are written to state), `components` (default: `registryLookup`, the registered components), `handlers`, `functions`, `checks`, `messages` (`DEFAULT_RENDER_MESSAGES`), `post` and `output` (from `loadForRender`), `publishing` (`PublishSettings`: `PublishRequest` without the post, its values and `output`), `publisher` (default `publishPost`), `persist`, `keepPage`.
 `runtime` is the root scope's `createRuntime` result; `scopeRuntime(key)` is a post's or dashboard's.
-A prop an element was given and isn't any more (a field's `error` once fixed) gets the element's own value back: its class's default, as a new element has it, or no attribute (`setGivenProperties` and `elementDefault` of `@stufftr/web/element-props`; `@stufftr/react`'s wrappers use the same rule).
+A prop an element was given and isn't any more (a field's `error` once fixed) gets the element's own value back: its class's default, as a new element has it, or no attribute (`setGivenProperties` and `elementDefault` of `@stufftr/json-render-lit/web/element-props`; `@stufftr/react`'s wrappers use the same rule).
 Event: `str-state-change` with `{ changes, state, scope }` after a scope's state changed (`scope`: the tree key of a post or dashboard, `''` for the root).
 Parts: `container`, `error`, `warning`, `button`, `primary`.
 
 ### `<str-post>`
 
+<!-- #region str-post -->
 The element of `StrPost`.
 It loads the renderer (`<str-render>`, `<str-compose-linked>`, and with them `@stufftr/render`'s runtime and json-render) the first time a post is shown, so a page that only registers the components loads none of it.
 `<str-render>` places the post's children inside it; it adds:
@@ -95,12 +123,14 @@ Instead of `postType`, `.manifest` gives the post type as written (an envelope, 
 One send button publishes (#721): "Publish" (or "Save changes"), with ▾ for its options when it has any (`<str-split-button>`): publish now (without the time, if one was chosen), "Publish at…", "Save draft", "On Wi-Fi only" (with `upload-later`: one setting with the media field's checkbox, which "Add media", paste and drop in the text follow too; `messages.onWifiOnly`), and where it goes, everyone or each open private space (`addSpace`).
 The chosen space shows on the button ("Publish to Prague punks"); the default is the post's `space`, else its page's group (`/host/space`, the reader's "Shared with" choice on a dashboard) when that space is open here, else everyone.
 An edited post stays where it is.
+While a private space is open, media fields and "Add media" offer "Encrypt, for a private space" (#790): the files wait until Publish, which uploads them encrypted for a space (`messages.uploading`) and as usual for everyone. With "On Wi-Fi only" a private post waits in the outbox, and its files are encrypted too. A private post that links files anyone could open says so above the button, and for those on a Blossom server a button asks that server to delete the file, after a question; a deleted file is taken out of the post (`messages.unencryptedFiles`, `UnencryptedFilesMessages`).
 The outbox (`setComposerDefaults` sets its defaults for every post): `schedule` offers "Publish at…" (`sendAt`, unix seconds; once chosen the time shows with a button that removes it, and the send button says "Schedule": `messages.schedule`, `messages.clearSendAt`), and a timed post waits in the outbox; `upload-later` offers "Upload later" at file fields, and the post waits until its files are uploaded; `drafts` offers "Save draft" (the values saved in the browser outbox), and `draft-id` names the draft the post was opened from, replaced when saved and removed once published.
 The Publish button publishes with `publishPost` of `@stufftr/posts`, plugins' publish hooks included (actions that publish linked pages, after-publish steps); an app that wants the unsigned event or to publish itself sets `publisher` (a function receiving `{ post, values, ... }` and returning `{ events, afterPublishErrors }`).
 While publishing it shows the running step (uploads, linked pages, signing), waits for running uploads, says when it waits for the signer, and "Published, but: …" for after-publish steps that failed (`DEFAULT_RENDER_MESSAGES`).
 Events: `str-post-loaded` (`{ found, manifest, values }`, in view mode, not bubbling: whether the post and its post type could be loaded, and with what it is drawn), `str-post-published` (`{ events, afterPublishErrors }`), `str-post-queued` (the outbox item, instead of `str-post-published`, for a post that waits in the outbox), `str-post-status` (`{ state, message?, sendAt? }`), and `str-state-change` from the post type's `<str-render>` with the values as typed.
 Consent (#598): next to Publish, the summaries of the actions that sign events of their own and the tickboxes of the post type's settings that send data elsewhere; at a field, its settings that send data before Publish (before first use), and why it's off without one; publishing runs with the author's choices and the post type as agreed to.
 In the post's top right corner, as in view mode, is a ⋯ menu (#691; the first field's label wraps before it, `--str-corner-space`; `hideParts: ["menu"]` leaves it out): the queue and drafts on this device, Embed / Share, and packages' `composer-menu` items such as AI fill, which get the post as their `composer` (its post type, and `restart(values)`, which starts it again with those values); a draft opened from the queue opens in it, and while one is open "Delete draft…" removes it from the outbox after a confirmation and starts the post anew (`deleteDraft`, `deleteDraftHeading`, `deleteDraftMessage`); a queued post is removed in the queue.
+From the page's own code: `openComposerItem(post, 'ai-fill', { text })` opens an item of it (false when it isn't there), `addFilesToComposer(post, files)` puts files into the post's media field.
 Its Form / JSON switch (#560) shows the post's values as JSON instead of the form (part `json`; `messages.jsonHint`, `notJson`, `jsonRefused`, `jsonUnknownKeys`, `jsonOtherKind`; the menu's `asForm`, `asJson`): editable and pasteable, each change that parses to an object fills the form, and the fields' errors are listed under it. A pasted event of the post type (`kind`, `tags`, `content`) fills the form as editing reads it (`valuesFromEvents`); one of another kind leaves the form unchanged. Keys that aren't fields are named, and the other values still fill the form. A `jsonCodec`'s `fromJson` gives a `Result`: JSON it refuses (the manifest form's without a `body` list) is said, and the form keeps its values.
 A `jsonCodec` (`JsonCodec` of `@stufftr/render/manifestForm`, on the post or a post around it) shows the values otherwise: `manifestFormJson(form)` shows the manifest form's values as the manifest itself.
 Its "Event to publish" opens the events Publish would send now, unsigned (no id or signature yet; `unsignedEvents(post)` of the post's JSON module), or the fields' problems while it can't (the menu's `unsignedEvent`, `unsignedHint`); a post with a `publisher` that has `unsigned(request)` shows what that gives instead (e.g. `manifestPublisher`'s manifest event).
@@ -109,10 +139,23 @@ A post type with more than one format to pick (`publishFormats` not marked `user
 Name formats by what they do ("Public post", "Only the review", "Both") and put the kinds in their descriptions.
 The reply context (`replyTo`) shows above the post type whenever it is set: the `reply` part, which `hideParts` can leave out (a feed's reply box does, as the thread shows the context); `replyTo.editable: true` lets the author edit it while composing or editing (in view mode it isn't drawn) (`PostReplyTo`, dropped before publishing; `messages.replyTarget`, `ReplyTargetMessages`).
 
+```js
+// A reply to a note; `buildReplyTarget(event)` of `@stufftr/posts` makes this from the event
+document.querySelector('str-post[mode=compose]').replyTo = {
+  replyToEventId: '<parent id>',
+  replyToPubkey: '<parent pubkey>',
+  rootEventId: '<root id>',
+  rootPubkey: '<root pubkey>',
+  editable: true, // the author may change the context shown above the post
+};
+```
+
 `@stufftr/web/post` defines `<str-post>` alone, for pages that only show or compose posts: the renderer (json-render and Zod) loads when the first post draws.
 `@stufftr/web/posts-around`: `postsAround(element)`, the `StrPost`s an element is drawn in across shadow roots, innermost first, for a part that reads their settings (`hideFields`, `readonlyFields`, …); `drawingRender(element)`, the `<str-render>` drawing it (`DrawingRender`: its `post`, `host` and `runtime`), and `postValuesOf(render)`, the post's values in it as published; it defines no element.
 
-Properties: `mode`, `postType`, `manifest`, `jsonCodec`, `event`, `format`, `replyTo` (`PostReplyTo`), `dTag`, `eventTitle` (the events' `title` instead of the title template's; `<str-wiki-slug>` sets it with `dTag`), `readonlyFields` (fields shown with their value, not editable; attribute `readonly-fields`), `extraTags` (`tagname:value, …` added to every event; attribute `extra-tags`), `space`, `schedule`, `sendAt`, `uploadLater`, `drafts`, `draftId`, `values`, `address`, `events`, `thread`, `editable`, the card's `interactionEvents`, `trustedEditors`, `linkedEvents` (default: fetched by its post type's kinds), `showTags`, `showKind`, `hideParts` (parts left out, `POST_PARTS` of `@stufftr/render/postParts`: the card's `card`, `author`, `private`, `actions`, `menu`, `source`, `manifest-note`, `linked`, `updates`, `suggestions`, `raw`, `edit`, `comments`, and the form's `header`, `format`, `reply`; set on the element it replaces `/host/hideParts` and the manifest's own, see MANIFEST.md) and `menuMessages`, `hideEmpty` (default `true`: in view mode the field frames inside leave out empty fields; `false` shows them, as does the manifest's `hideEmpty: false`), `hideFields` (attribute `hide-fields`: field ids not drawn in any mode, neither view nor input, e.g. what the page around it shows already or what a preset fills; they are still published with their value and in its values; a required one hidden with no value refuses publishing at the post, `messages.hiddenRequired`), `standards` (attribute; off by default: show above Publish what the values would publish that the NIPs don't define, for whoever writes the post type, e.g. an app's own preview while a post type is made; set on a `StrPost` that draws a post type, the post inside shows them), `standardsWarnings` (set by `<str-render>` as the values change while `standards` is on: those warnings, listed above Publish with `messages.notStandard`; `standardsWarnings(post, values, format?)` of `@stufftr/posts`), `publishNote` (a line above Publish saying what it will do, part `hint`; `editManifest` sets it), `relays`, `manifestRelays` (`false`: relays its post type names aren't used, #705), `publisher` (publishes the post's values instead of `publishPost`, as `<str-render>`'s; the card's inline editor uses it to publish a kind 1 note's or someone else's edit as an update comment), the post's contract (`rules`, `output`, …, read by the loader and publishing), `messages` (`DEFAULT_POST_MESSAGES`, and the card's: raw data, Edit, suggestions and source line).
+`@stufftr/web/row-visibility`: `hiddenInRow(element, fields, row, index, values?)`, the ids of a group's fields their `visible` hides in one row, for an element that draws rows itself (`$item` is the row); it defines no element.
+
+Properties: `mode`, `postType`, `manifest`, `jsonCodec`, `event`, `format`, `replyTo` (`PostReplyTo`), `dTag`, `eventTitle` (the events' `title` instead of the title template's; `<str-wiki-slug>` sets it with `dTag`), `readonlyFields` (fields shown with their value, not editable; attribute `readonly-fields`), `extraTags` (`tagname:value, …` added to every event; attribute `extra-tags`), `space`, `schedule`, `sendAt`, `uploadLater`, `drafts`, `draftId`, `aiDraft` (an AI filled in parts: published with the label of ADR-0029, shown on the card as "Drafted with AI, checked by the author"; new versions keep it), `values`, `address`, `events`, `thread`, `editable`, the card's `interactionEvents`, `trustedEditors`, `linkedEvents` (default: fetched by its post type's kinds), `showTags`, `showKind`, `hideParts` (parts left out, `POST_PARTS` of `@stufftr/render/postParts`: the card's `card`, `author`, `private`, `actions`, `menu`, `source`, `manifest-note`, `linked`, `updates`, `suggestions`, `raw`, `edit`, `comments`, and the form's `header`, `format`, `reply`; set on the element it replaces `/host/hideParts` and the manifest's own, see [the manifest reference](https://stufftr.org/kit/docs/reference/manifest)) and `menuMessages`, `hideEmpty` (default `true`: in view mode the field frames inside leave out empty fields; `false` shows them, as does the manifest's `hideEmpty: false`), `hideFields` (attribute `hide-fields`: field ids not drawn in any mode, neither view nor input, e.g. what the page around it shows already or what a preset fills; they are still published with their value and in its values; a required one hidden with no value refuses publishing at the post, `messages.hiddenRequired`), `standards` (attribute; off by default: show above Publish what the values would publish that the NIPs don't define, for whoever writes the post type, e.g. an app's own preview while a post type is made; set on a `StrPost` that draws a post type, the post inside shows them), `standardsWarnings` (set by `<str-render>` as the values change while `standards` is on: those warnings, listed above Publish with `messages.notStandard`; `standardsWarnings(post, values, format?)` of `@stufftr/posts`), `publishNote` (a line above Publish saying what it will do, part `hint`; `editManifest` sets it), `relays`, `manifestRelays` (`false`: relays its post type names aren't used, #705), `publisher` (publishes the post's values instead of `publishPost`, as `<str-render>`'s; the card's inline editor uses it to publish a kind 1 note's or someone else's edit as an update comment), the post's contract (`rules`, `output`, …, read by the loader and publishing), `messages` (`DEFAULT_POST_MESSAGES`, and the card's: raw data, Edit, suggestions and source line).
 Post presets set these properties by name: `applyPreset(post, preset?, shared?)` (the one applied last wins; none clears the values, so an edited event shows; a preset's own JSON isn't kept in drafts, which keep its fields) and the options form `postOptionsManifest(postType?)` (with `postOptionsFromForm(value, postType?)`, `postOptionsToForm(options, postType?)`, `presetOptions`, `presetPost`; `render/postPresets.ts`), generated from the element's declared properties as a contract (`postOptionsSchema(postType?)`) and made a form by `@stufftr/render`'s `propsForm` like any component's props (`postOptionsForm`) without the per-post ones (`NOT_PRESET_OPTIONS`; an outbox option the page turns on, `setComposerDefaults`, is written `false` when unticked), so a new property shows up in every app's preset form.
 Publishing also follows the device's advanced mode (`advancedMode()`).
 When a kind publisher's check couldn't tell whether the post may be published (a relay didn't answer, e.g. whether a new wiki page's name is taken), `StrPost` asks the author in a dialog (`messages.uncheckedTitle`, `messages.publishAnyway`; Q23 on #698); a check that refuses is shown like any refusal.
@@ -120,29 +163,130 @@ When a kind publisher's check couldn't tell whether the post may be published (a
 `loadPostPage({ address, events?, shown?, values?, postType?, relays? })` loads it all as the element does: the versions (a domain's kind reader's, `@stufftr/plugins/kindReaders`, e.g. every author's version of a wiki page), the shown one (the reader's pick, else the newest), its post type and its values; `null` when either can't be loaded.
 `withUpdateComments(page, { interactionEvents, trustedEditors, accepted })` (`@stufftr/render/pageUpdates`) applies the update comments to it.
 Parts: `container`, `button`, `primary`, `message`, `error`.
+<!-- #endregion str-post -->
+
+### `<str-post-feed>`
+
+<!-- #region str-post-feed -->
+Posts from relays, newest first, each drawn as `<str-post>` draws it.
+Filters go straight into the relay `REQ` (see [Filtering in the CDN docs](https://github.com/stufftr-org/kit/blob/main/packages/cdn/README.md#filtering-str-post-feed)).
+
+#### Attributes
+
+- `kinds` - JSON array of event kinds (e.g. `"[1, 30023]"`)
+- `authors` - Whose posts: pubkeys (hex or `npub1…`), addresses of lists of people, or both, as a JSON array or separated by commas, e.g. `authors="30000:<pubkey>:scene"` (see [authors from lists](#authors-from-lists))
+- `ids`, `since`, `until`, `limit`, `search` - Standard filter fields
+- `filter-tags` - Tag filters as a string (e.g. `"#g:u09tvw"`); `tagFilters` takes an object
+- `manifest-ref` - Address of a published manifest to render posts with
+- `show-tags` (or `show-kind`) - Show each post's collapsed "All data" section
+- `comments-enabled`, `reactions-enabled` - Comments (kind-1 replies to notes, NIP-22 comments on other kinds) and reactions (NIP-25, with `k` and, on addressable events, `a`)
+- `exclude-fields` - JSON array of field IDs to hide
+- `editable` - Edit button on the author's addressable posts
+- `hide-menu` - Posts without their "⋯" menu (see `<str-post>`); `menuMessages` overrides its text
+- `filter-bar` - The reader can remove and change its filters ([removable filters](#removable-filters)); `lockFilters`, `hostLockFilters`, `filterMessages`
+
+#### Authors from lists
+
+A follow set (NIP-51, kind 30000), a starter pack (39089) or a follow list (`3:<pubkey>:`) gives the people in its `p` tags, so an app's trusted publishers can be a list others maintain instead of hard-coded keys.
+Several lists are their union, and a list may name other lists with `a` tags (each moderator keeps their own).
+The newest versions count; the feed loads again when one adds or removes people.
+A list that isn't found or is empty shows no posts.
+Only public items are read.
+`<str-calendar-agenda>` takes the same; `resolvePeople(source)` of `@stufftr/signer` resolves one in code.
+
+`<str-post-gallery>` (`@stufftr/web/gallery`) is the same feed shown as its posts' photos and videos (`<str-media-gallery>`; import `@stufftr/plugin-media/stub` or `/web` so it loads); `self` (an address or event id) puts that post's own media first.
+
+#### Removable filters
+
+With `filter-bar`, a feed shows its scope as chips the reader can remove (×) and add to, to see beyond a community: `authors` (People), the area (`#g`) and the topic (`#t`); a list's structural filters (the post it's about, `#a`/`#e`, kinds) are never shown.
+The reader's change is the feed's own: its props stay as given, and "Reset to the community" goes back to them.
+While the reader has widened it, the spam filter (`filterSpam` of `@stufftr/posts`; the web of trust of #571 registers it) is on, and the reader can turn it off.
+`lockFilters` (`true`, or names: `authors`, `area`, `topic`, `calendar`) is the manifest's lock and `hostLockFilters` the host app's, which wins; a locked filter has no ×.
+`filterMessages` overrides the bar's text (`ListFiltersMessages`).
+On a page, `StrFeed` and `StrAgenda` show the bar, and the host app locks them with `/host/lockFilters` (`<str-dashboard .host=${{ lockFilters: true }}>`).
+`<str-list-filters>` (`@stufftr/web/list-filters`) is the bar itself: `.scope`, `.override`, `.filters`, `.locked`, `spam-off`; it fires `str-scope-change` (`{ override, spamOff }`); parts `container`, `button`, `input`.
+
+#### Properties
+
+- `relays: string[]` - Relays to read from.
+  Default: when `authors` is set (up to 10), their NIP-65 relays plus the default relays, so posts published only to the authors' own relays are found; otherwise the default relays
+- `manifest`, `commentManifest`, `reactionOptions`, `filters` (advanced: several REQ filters)
+
+#### Events
+
+- `str-post-interaction-published` - A comment or reaction was published
+
+#### Example
+
+```html
+<!-- Feed from specific authors (read from their own relays) -->
+<str-post-feed authors='["pubkey1", "pubkey2"]' kinds="[1]" limit="20"></str-post-feed>
+
+<!-- Feed with a hashtag filter -->
+<str-post-feed kinds="[1]" filter-tags="#t:nostr" limit="10"></str-post-feed>
+```
+<!-- #endregion str-post-feed -->
 
 ### `<str-dashboard>`
 
+<!-- #region dashboard -->
 A page of components, given inline (`.manifest`, or JSON in the `manifest` attribute) or by its address (`src`: `30078:…` or `naddr1…`), drawn by a `<str-render>` of its own.
 The host's context is kept current: `/host/user`, `/host/signedIn` (the signer's known key) and `/host/screen` (the window's size); `host` adds to it (`mode` is `view` unless it says otherwise).
 `pageHost(given)` and `watchPageHost(changed)` are that part, for an app's own renderer.
 `manifestRelays` (`false`: the relays the page names aren't used, #705) goes to its `<str-render>`.
+When a post is published on the page (`str-post-published`), its lists load again: every element placed on it that has a `refresh()`, but not the one the post came from.
+They draw the posts of the page's own forms with them, also while the page isn't published (`.envelope` of the list: post types as written, one or several).
 
-The state at the manifest's `persist` pointers is kept between visits (MANIFEST.md), under the page's address (`src`) or, inline, the manifest's id; `persist` set on the element (any registered target but `nostr` by pointer, `null` keeping one in the page only) wins over the manifest's per pointer; `community` goes to the group space the host names (`host: { space: { id, name } }`, a space the page opened with its keys: `ensureCommunityKeepers` of `@stufftr/local/browser`, called for you), where the members see it; a target nothing keeps in falls back (`community` to the private space while sync runs, else this device), and the user has the final say: asked before anything leaves the device, they may keep it on this device, and `<str-kept-settings>` (`@stufftr/local/web/keep`) lists their choices to change.
-Such a page shows where those values go, above it: `<str-kept-place>` (part `kept-place`), "Shared with: <group> ▾" with the host's space preselected, a picker when several group spaces are open, else "Your private space" or "Only on this device"; the reader's choice becomes the page's `/host/space`, so its posts default to the same group (#721). Choosing another group reads the page's community values again from it (its values there, else the page's own), and another member's change shows while the page is open, unless the reader's own change is still waiting (ADR-0025).
+The state at the manifest's `persist` pointers is kept between visits ([manifest reference](https://stufftr.org/kit/docs/reference/manifest)), under the page's address (`src`) or, inline, the manifest's id; `persist` set on the element (any registered target but `nostr` by pointer, `null` keeping one in the page only) wins over the manifest's per pointer; `community` goes to the group space the host names (`host: { space: { id, name } }`, a space the page opened with its keys: `ensureCommunityKeepers` of `@stufftr/local/browser`, called for you), where the members see it; a target nothing keeps in falls back (`community` to the private space while sync runs, else this device), and the user has the final say: asked before anything leaves the device, they may keep it on this device, and `<str-kept-settings>` (`@stufftr/local/web/keep`) lists their choices to change.
+Such a page shows where those values go, above it: `<str-kept-place>` (part `kept-place`), "Shared with: `<group>` ▾" with the host's space preselected, a picker when several group spaces are open, else "Your private space" or "Only on this device"; the reader's choice becomes the page's `/host/space`, so its posts default to the same group (#721). Choosing another group reads the page's community values again from it (its values there, else the page's own), and another member's change shows while the page is open, unless the reader's own change is still waiting (ADR-0025).
 
 Sections (#696, Q35): the page's `StrSection`s, with the navigation the manifest placed (`StrTabs`, `StrMenu`, or none: a long page).
 - `section`: show only those sections (one id, a list, or ids in the attribute separated by commas or spaces), with what is inside them; a navigation lists only those it holds; empty shows everything.
 - `str-sections` (`SectionsDetail`: `{ sections, inView }`, each section `{ id, label, icon?, parent? }`): fired when the sections or the one in view change, so an app shell can build its own navigation (#718).
 - Anchors, on unless `anchors="false"` (e.g. several dashboards on one URL): `#<id>` opens that section (every navigation it is in chooses it, as if picked, so a bound `selected` follows) and scrolls to it, also when the hash changes; once the reader scrolls or picks, the URL follows the section in view (`history.replaceState`, #654), only while the dashboard covers the reading line (a third down the viewport) and the hash is empty or one of its sections, so the page's other anchors and an app's hash routes stay (`anchorFollows`).
-- `pageSections(root)`, `revealSection(root, id)`, `showOnlySections(root, ids)`, `sectionInView(root)` and `watchSections(root, watch)` (`@stufftr/web/render`'s `dashboardSections`) are that part, for an app's own renderer.
 
-Properties: `src`, `manifest`, `relays` (other relays load the page again), `host`, `persist`, `section`, `anchors`, `messages` (`DEFAULT_DASHBOARD_MESSAGES`).
+Properties: `src`, `manifest`, `relays` (other relays load the page again), `host`, `persist`, `keepAs` (`keep-as`: the name the values are kept under instead of the address or id, for a manifest the user saved, whose id another may have too), `section`, `anchors`, `messages` (`DEFAULT_DASHBOARD_MESSAGES`).
 `.state` is the page's state now; `str-state-change` comes from it when it changed.
 Parts: `container`, `message`, `error`.
+<!-- #endregion dashboard -->
+
+### `<str-app-nav>` (`@stufftr/web/app-nav`)
+
+An app's menu, made from the manifests of its pages (#718): each page is an entry, its sections the entries in it.
+There is nothing to list by hand: a page that gets a section gets a line in the menu.
+
+```ts
+import '@stufftr/web/app-nav';
+import '@stufftr/chat/menu'; // a section with the chat list shows the chats
+
+nav.pages = [
+  { id: 'chats', icon: '💬', manifest: chatsPage },
+  { id: 'gigs', src: '30078:<pubkey>:stufftr:gigs', actions: [{ id: 'remove', label: 'Remove' }] },
+];
+nav.entryProps = { 'str-chat-list': { chat } };
+nav.addEventListener('str-menu-open', (e) => {
+  nav.selected = e.detail; // { page, section?, item? }: the app shows it
+});
+```
+
+- `pages` (`NavPage`): `id` (the app's own), `manifest` or `src`, and optionally `label` (instead of the manifest's name), `icon`, `actions` (the app's items in its "⋯" menu) and `sections` (those of the open page, from `str-sections`: a page may show some only at times).
+  A page with one section is one line.
+- A section that places a component registered with `registerMenuEntries` (`@stufftr/plugins/menu`) shows that component's own entries. They are plain data and the menu draws them: an entry with `children` as a tree, another as a row (picture, `detail`, `time`, `count`), each with its own "⋯" items. While the section is folded, its line shows what they count. `entryProps` are the component's properties, by its id.
+- The search box filters pages, sections and components' entries. "New" beside it finds what isn't in the menu yet: people, where the chats are in it (picking one starts a chat; a button there starts a group or community), so the chats have no "New chat" of their own, and what searches registered with `registerMenuSearch` find (`manifestMenuSearch` of `@stufftr/render/manifestSearch`, an app's own).
+
+- A page can do without a manifest: `{ id: 'chats', label: 'Chats', entries: ['str-chat-list'] }` names the components whose entries it shows. The code that reads manifests loads only when a page has one.
+- `flat` shows one page as a plain list: its name, the header and the slots in one line, nothing to fold or pin. `<str-chat-list>` is this menu, flat, with the chats.
+- Pins: pages and sections are pinned in the menu (`pinned`). What a component's own entries have pinned (a chat, a channel) it keeps itself; the menu shows both at the top, and each stays in its place too.
+
+Properties: `pages`, `flat`, `selected`, `pinned` (keys, `navKey(page, section?)`), `folded` (by key), `entryProps`, `relays` (for `src`), `messages` (`DEFAULT_APP_NAV_MESSAGES`).
+In a manifest: `StrAppNav`, see [the guide](https://github.com/stufftr-org/kit/blob/main/docs/guide/app-menu.md#in-a-manifest).
+Events: `str-menu-open`, `str-menu-select` (what is open as values: `{ chat, manifest, section }`), `str-menu-found` (`{ search, result }`, by a registered search in "New"), `str-menu-pin` (`{ pinned }`), `str-menu-fold` (`{ folded }`), `str-menu-action` (`{ page, action }`). The menu keeps nothing: the app keeps pins and folds with its settings.
+Slots: `start`, `end`, beside the search box.
+Parts: `header`, `input`, `content`, `button`, `item`, `badge`, `message`.
 
 ### Writing a manifest (`@stufftr/web/manifest-editor`)
 
+<!-- #region manifest-editor -->
 Writing a manifest, a post type or a page, is composing a post of the manifest form (#560, Q40.2): its keys are fields (`manifestForm` of `@stufftr/render`), its body the `spec` field of `@stufftr/plugin-spec` (load `@stufftr/plugin-spec/web` with the built-in fields).
 The editors are entries of their own, not part of `@stufftr/web/render`, so a page that only shows posts or pages doesn't load them: import them where the page switches to editing.
 
@@ -165,6 +309,7 @@ The post's own parts do the rest: the fields' checks (the body's issues as the s
 Parents named by `extends` come from the manifests registered on the page (`registerManifestAt`, e.g. an app's examples), then from relays.
 Preview it beside the editor with `<str-dashboard .manifest>` for a page, or a `StrPost` with `.manifest` and the mode to try for a post type.
 `DEFAULT_MANIFEST_MESSAGES` (`@stufftr/web/manifest-messages`, `ManifestMessages`) are the texts about a manifest being written: each issue as a sentence (`issue`: "The tag “rating” isn’t standard in kind 1 posts (NIP-10)."), components changed since it was written (`outdated`, `migrate`, `migrateFailed`) publishing a post type placed inline (`publishPart`, `partPublished`, `signIn`, `failed`) and what Publish will do (`publishesNew`, `replaces`, `alreadyPublished`, `targetUnknown`).
+<!-- #endregion manifest-editor -->
 
 ### `<str-compose-linked>`
 

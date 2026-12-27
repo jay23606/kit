@@ -28,6 +28,8 @@ export interface ChatMessages extends DetailsMessages {
   sending: string;
   sent: string;
   notSent: string;
+  /** Instead of `notSent` while test mode is on */
+  notSentTesting: string;
   retry: string;
   you: string;
   today: string;
@@ -205,6 +207,7 @@ export interface ChatMessages extends DetailsMessages {
   newCommunity: string;
   people: string;
   peopleHint: string;
+  newOther: string;
   notPeople: string;
   /** Starting a chat with nobody picked */
   noPeople: string;
@@ -264,6 +267,7 @@ export const DEFAULT_CHAT_MESSAGES: ChatMessages = {
   sending: 'Sending',
   sent: 'Sent',
   notSent: 'Not sent',
+  notSentTesting: 'Not sent, test mode is on',
   retry: 'Try again',
   you: 'You',
   today: 'Today',
@@ -460,6 +464,7 @@ export const DEFAULT_CHAT_MESSAGES: ChatMessages = {
   newCommunity: 'New community',
   people: 'People',
   peopleHint: 'Search by name, or paste an npub',
+  newOther: 'Group, community or invite link',
   notPeople: 'This is not a Nostr account',
   noPeople: 'Pick at least one person',
   removePerson: (name) => `Remove ${name}`,

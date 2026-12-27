@@ -9,23 +9,7 @@
 
 import '@stufftr/web';
 // Every built-in field as a stub: its input and view load when a manifest uses it
-import '@stufftr/list/stub';
-import '@stufftr/plugin-date/stub';
-import '@stufftr/plugin-geo/stub';
-import '@stufftr/plugin-group/stub';
-import '@stufftr/plugin-spec/stub';
-import '@stufftr/plugin-hashtag/stub';
-import '@stufftr/plugin-identifier/stub';
-import '@stufftr/plugin-links/stub';
-import '@stufftr/plugin-markdown/stub';
-import '@stufftr/plugin-media/stub';
-import '@stufftr/plugin-payment/stub';
-import '@stufftr/plugin-profile/stub';
-import '@stufftr/plugin-qr/stub';
-import '@stufftr/plugin-reference/stub';
-import '@stufftr/plugin-stars/stub';
-import '@stufftr/plugin-venue/stub';
-import '@stufftr/plugin-wiki-entity/stub';
+import './fieldStubs';
 import '@stufftr/embed/web';
 import '@stufftr/local/web';
 import '@stufftr/local/web/relay-health';
@@ -41,6 +25,7 @@ import '@stufftr/ui/web/reorder';
 import '@stufftr/ui/web/split-button';
 import '@stufftr/ui/web/popover-panel';
 import '@stufftr/ui/web/prompt-dialog';
+import '@stufftr/ui/web/search-box';
 import '@stufftr/ui/web/search-list';
 import '@stufftr/ui/web/segmented';
 import '@stufftr/ui/web/theme-editor';
@@ -53,6 +38,7 @@ import '@stufftr/ui/web/combo';
 import '@stufftr/ui/web/date-picker';
 import '@stufftr/ui/web/drawer';
 import '@stufftr/ui/web/grid';
+import '@stufftr/ui/web/notice';
 import '@stufftr/ui/web/split';
 import '@stufftr/ui/web/tabs';
 import '@stufftr/ui/web/section-menu';
@@ -374,6 +360,7 @@ export {
   isSignerTimeout,
   KNOWN_PUBKEY_EVENT,
   knownPublicKey,
+  matchesFilter,
   type NostrProfile,
   newerOnRelays,
   onKnownPublicKeyChange,
@@ -425,6 +412,8 @@ export {
   uiCss,
   unstyled,
 } from '@stufftr/ui';
+// Light, dark or as the system, for the whole page
+export { followColorScheme } from '@stufftr/ui/browser';
 export { installTokens } from '@stufftr/ui/web';
 export { applyPageTheme, applyTheme } from '@stufftr/ui/web/theme';
 // Publishing a submitted post yourself (composer without auto-publish): plugin hooks
@@ -448,6 +437,7 @@ export {
   type EditMessages,
   type FeedMessages,
   NOT_PRESET_OPTIONS,
+  openComposerItem,
   openDraft,
   POST_OPTION_LABELS,
   PRESET_PARTS,

@@ -5,8 +5,8 @@
  * using manifest field definitions and plugin view components.
  */
 
+import { addressOfEvent, isAddressableKind } from '@stufftr/core/nostr/address';
 import type { DisplayableEvent } from '@stufftr/core/nostr/event';
-import { dTagOf } from '@stufftr/core/nostr/tags';
 import { fieldOptionLabel } from '@stufftr/manifest/enumOptions';
 import { fieldDescription, fieldLabel } from '@stufftr/manifest/manifest';
 import {
@@ -27,7 +27,7 @@ import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 type RegisteredPlugin = FieldPlugin;
 
 /** A nested value by dot notation (e.g. "ratings.wifi"), own keys only (`objectPath`) */
-export const getNestedValue = (obj: Record<string, unknown>, path: string): unknown =>
+const getNestedValue = (obj: Record<string, unknown>, path: string): unknown =>
   valueAtPath(obj, path);
 
 /** A value as text; enum values show their option's label */
@@ -37,7 +37,7 @@ const displayValue = (field: PostField, value: unknown): string =>
     : String(value);
 
 /** What every field's view gets besides its value: the event's author and address, the layout */
-export interface FieldViewContext {
+interface FieldViewContext {
   /** Hex pubkey of the event's author (e.g. whom a payment field zaps) */
   author?: string;
   /** The event's address when it is addressable (`<kind>:<pubkey>:<d>`) */
@@ -89,7 +89,7 @@ const renderFieldRow = (
  * Render a single tag field from a linked event using its plugin view component.
  */
 const renderLinkedTagField = (tag: string[], field: PostField, ctx: FieldViewContext) => {
-  const rawValue = tag[1];
+  const [, rawValue = ''] = tag;
   const plugin = field.uiPlugin ? getField(field.uiPlugin) : undefined;
   let value: unknown = rawValue;
   if (plugin?.deserializeValue) {
@@ -120,10 +120,11 @@ const groupTagsByName = (
 ): Map<string, string[][]> => {
   const tagGroups = new Map<string, string[][]>();
   for (const tag of tags) {
-    if (!tag[1] || !fieldByTag.has(tag[0])) continue;
-    const existing = tagGroups.get(tag[0]) ?? [];
+    const [name = '', value] = tag;
+    if (!value || !fieldByTag.has(name)) continue;
+    const existing = tagGroups.get(name) ?? [];
     existing.push(tag);
-    tagGroups.set(tag[0], existing);
+    tagGroups.set(name, existing);
   }
   return tagGroups;
 };
@@ -139,7 +140,7 @@ const getLinkedTagGroupValue = (
   if (resolved !== undefined) return resolved;
 
   if (field.uiPlugin === 'geo' && group.length > 1) {
-    return group.map((tag) => tag[1]).reduce((a, b) => (a.length >= b.length ? a : b));
+    return group.map(([, value = '']) => value).reduce((a, b) => (a.length >= b.length ? a : b));
   }
 
   // A list field holds a list, also of one (#651)
@@ -171,7 +172,7 @@ const renderLinkedTagPlugins = (tags: string[][], fields: PostField[], ctx: Fiel
         continue;
       }
 
-      results.push(renderLinkedTagField(group[0], field, ctx));
+      results.push(...group.slice(0, 1).map((tag) => renderLinkedTagField(tag, field, ctx)));
     }
   }
   return results;
@@ -208,11 +209,8 @@ const renderStructuredContentFields = (
  * Render fields from a single linked event.
  */
 /** The address of an addressable event (kinds 30000–39999), from its d tag */
-const addressOfEvent = (event: DisplayableEvent): string | undefined => {
-  if (event.kind < 30000 || event.kind >= 40000 || !event.pubkey) return undefined;
-  const d = dTagOf(event) ?? '';
-  return `${event.kind}:${event.pubkey}:${d}`;
-};
+const addressOf = (event: DisplayableEvent): string | undefined =>
+  event.pubkey && isAddressableKind(event.kind) ? addressOfEvent(event) : undefined;
 
 const renderSingleLinkedEvent = (linkedEvent: DisplayableEvent, m: NostrPostManifest) => {
   const results: RenderedField[] = [];
@@ -222,7 +220,7 @@ const renderSingleLinkedEvent = (linkedEvent: DisplayableEvent, m: NostrPostMani
   if (fieldsForKind.length === 0) return [];
   const ctx: FieldViewContext = {
     author: linkedEvent.pubkey || undefined,
-    address: addressOfEvent(linkedEvent),
+    address: addressOf(linkedEvent),
     cards: m.view?.layout === 'cards',
   };
 

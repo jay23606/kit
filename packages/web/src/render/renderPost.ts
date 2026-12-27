@@ -13,6 +13,7 @@ import { fieldLabel } from '@stufftr/manifest/manifest';
 import type { NostrPostManifest, PostField } from '@stufftr/manifest/types';
 import {
   DEFAULT_PUBLISH_MESSAGES,
+  type PublishRefusal,
   postValues,
   standardsWarnings,
   waitForUploads,
@@ -45,7 +46,7 @@ import type { RenderMessages } from './renderMessages';
  * A post's `rule` checks with its values as their `values` (json-render passes checks only the
  * field's own), and the rule's message where the check has none
  */
-const postChecks = (
+export const postChecks = (
   checks: readonly ValidationCheck[],
   post?: Pick<NostrPostManifest, 'rules'>
 ): ValidationCheck[] =>
@@ -55,28 +56,6 @@ const postChecks = (
     const message = check.message ?? rule?.metadata?.message ?? String(check.args?.name ?? '');
     return { ...check, message, args: { ...check.args, values: { $state: '/post' } } };
   });
-
-/** A field element's checks to register: a post's `rule` checks get its values */
-export function fieldChecks(
-  valuePath: string | undefined,
-  props: unknown,
-  post?: Pick<NostrPostManifest, 'rules'>
-): ValidationCheck[] | undefined {
-  const checks = (props as { checks?: unknown } | undefined)?.checks;
-  if (valuePath === undefined || !Array.isArray(checks) || checks.length === 0) return undefined;
-  const own = checks as ValidationCheck[];
-  return valuePath.startsWith('/post/') ? postChecks(own, post) : own;
-}
-
-/** A field's errors: its failed checks, and what publishing refused */
-export const fieldErrors = (
-  runtime: RenderRuntime,
-  valuePath: string | undefined,
-  refused: string | undefined
-): string[] => [
-  ...(valuePath === undefined ? [] : (runtime.results()[valuePath]?.errors ?? [])),
-  ...(refused ? [refused] : []),
-];
 
 /** A field's entry in the loader's field list */
 export const loadedField = (
@@ -165,12 +144,23 @@ async function agreedValues(
   }
 }
 
+/** A refusal in words: its message, else its errors of ids that aren't fields (nothing marks them) */
+function refusedText(
+  { post, messages: m }: PublishRun,
+  { errors, message }: PublishRefusal
+): string {
+  if (message) return message;
+  const unmarked = Object.keys(errors).filter((id) => !loadedField(post, id));
+  if (unmarked.length > 0) return unmarked.map((id) => errors[id]).join(' ');
+  return Object.keys(errors).length > 0 ? m.checkFields : m.notPublished;
+}
+
 /** Says how publishing ended (refused, queued, published) and fires the element's event */
 function tellOutcome(run: PublishRun, outcome: PublisherOutcome): void {
   const { element, messages: m } = run;
   if ('refused' in outcome) {
     run.showErrors(outcome.refused.errors);
-    tell(element, { state: 'refused', message: outcome.refused.message ?? m.checkFields });
+    tell(element, { state: 'refused', message: refusedText(run, outcome.refused) });
     return;
   }
   if ('queued' in outcome) {

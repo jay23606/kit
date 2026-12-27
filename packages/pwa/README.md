@@ -1,10 +1,15 @@
 # @stufftr/pwa
 
+<!-- #region intro -->
 Making a stufftr app installable: its web app manifest (colors from the `@stufftr/ui`
 tokens), a service worker that keeps the app for offline and receives shares from other apps
 (links, text, photos), and the elements that offer installing, a new version and say when the
 device is offline. For an app where stufftr is the whole app (the default service worker), and
 for one where it's a part (use the service worker's parts in your own).
+
+```bash
+npm install @stufftr/pwa
+```
 
 | Entry | What |
 | --- | --- |
@@ -15,7 +20,8 @@ for one where it's a part (use the service worker's parts in your own).
 | `@stufftr/pwa/vite` | The Vite plugin: writes the manifest and the worker into the build. |
 
 The CDN has the page side in `split/pwa.js` (and `stufftr.js`), and the service worker's parts
-as a classic script, `pwa-sw.js`, for plain-HTML apps (see below).
+as a classic script, `pwa-sw.js`, for plain-HTML apps.
+<!-- #endregion intro -->
 
 ## Main entry
 
@@ -61,12 +67,12 @@ handler that answers), `precache(plan)`, `deleteOldCaches(plan, app?)`, `onUpdat
 
 ```js
 // sw.js of a plain-HTML app: the parts from the CDN
-importScripts('https://stufftr-org.github.io/kit/pwa-sw.js');
+importScripts('https://stufftr.org/kit/pwa-sw.js');
 StufftrPwa.startServiceWorker({
   app: 'my-app',
   // The files the app starts with; change 'v1' for a new version
   plan: StufftrPwa.precachePlan(['index.html', 'icon-192.png'], 'v1', 'my-app'),
-  sites: ['https://stufftr-org.github.io/kit/'],
+  sites: ['https://stufftr.org/kit/'],
 });
 ```
 
@@ -129,3 +135,10 @@ worker: `serviceWorker: { entry: 'src/sw.ts' }` (bundled; `builtPrecachePlan()` 
 - No push or background work while the app is closed: the outbox and relay checks run when it
   opens.
 - iOS may clear a site's storage after weeks unused unless the app is installed.
+
+## `/react`
+
+- `StrPostInstall` (`<str-post-install>`, `onInstalled`): Offers to install the app
+- `StrPostOffline` (`<str-post-offline>`): Says when the device is offline
+- `StrPostUpdate` (`<str-post-update>`): Offers a new version of the app
+- `StrShareChooser` (`<str-share-chooser>`): What to do with something shared to the app

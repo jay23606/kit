@@ -7,11 +7,15 @@
 
 import '@stufftr/chat-marmot/register';
 import '@stufftr/chat/web';
+import '@stufftr/chat/menu';
 import '@stufftr/ui/web/account-switcher';
+import '@stufftr/ui/web/notice';
 
 export {
   type Chat,
   type ChatTransport,
+  chatEntryId,
+  chatEntryTarget,
   chatHistoryPart,
   chatSyncPart,
   createChat,
@@ -56,4 +60,4 @@ export {
   pageBackend,
 } from '@stufftr/signer';
 export { bunkerBackend, connectBunker } from '@stufftr/signer/bunker';
-export { followColorScheme } from '@stufftr/ui/web';
+export { followColorScheme } from '@stufftr/ui/browser';

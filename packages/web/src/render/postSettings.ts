@@ -6,8 +6,8 @@
  * when it is timed (`sendAt`) or its files upload later, else the relays.
  */
 
-import { formatAddress, parseAddress } from '@stufftr/core/nostr/address';
-import { isAddressableKind } from '@stufftr/core/nostr/comments';
+import { formatAddress, isAddressableKind, parseAddress } from '@stufftr/core/nostr/address';
+import { isAiDraft } from '@stufftr/core/nostr/aiDraft';
 import { dTagOf } from '@stufftr/core/nostr/tags';
 import { deferredUploadsIn, type OutboxItem } from '@stufftr/local';
 import { publishToSpace, spaceById, spaces } from '@stufftr/local/private';
@@ -16,12 +16,13 @@ import { splitPostTypeRef } from '@stufftr/manifest/postTypeRef';
 import type { PublishOutcome, PublishRequest, ReplyTarget } from '@stufftr/posts';
 import { signedInPubkey } from '@stufftr/posts';
 import { advancedMode } from '@stufftr/posts/browser';
-import type { SignedEvent } from '@stufftr/signer';
-import { publishOrQueue } from '../composerOutbox';
+import { isDryRun, type SignedEvent } from '@stufftr/signer';
+import { publishOrQueue, uploadWaiting } from '../composerOutbox';
 import { composerSpace } from '../composerSpace';
 import type { Publisher, PublishSettings } from './postEvents';
 import { postFormat } from './postFormat';
-import { manifestAddressOf } from './postManifest';
+import { manifestAddressOf, ownPostType } from './postManifest';
+import { DEFAULT_POST_MESSAGES } from './postMessages';
 import { postsAround } from './postsAround';
 
 /** A post published later: put in the outbox (timed, or its files upload later) */
@@ -65,6 +66,8 @@ export interface PostPublishing {
   eventTitle?: string;
   /** Tags added to every event, `tagname:value` comma separated (a preset's) */
   extraTags?: string;
+  /** An AI filled in parts of it: published with the label (ADR-0029) */
+  aiDraft?: boolean;
   /** The post type drawn: linked from its events when it is a published manifest's address */
   postType?: string;
   /** Its element id in the spec drawing it (`<dashboard address>#<part>` when inline, #701) */
@@ -81,8 +84,22 @@ const PUBLISHING_KEYS = [
   'dTag',
   'eventTitle',
   'extraTags',
+  'aiDraft',
   'postType',
 ] as const;
+
+/**
+ * A post type placed inline in a published dashboard: `<address>#<element id>` (#701, Q36). The
+ * element placed there names none, or its page gave it the part, registered as its own (#799)
+ */
+function publishedPart(element: Element, postType: string | undefined): string | undefined {
+  const posts = postsAround<Element & PostPublishing>(element);
+  const placed = postType === undefined ? posts[0] : posts.find(ownPostType);
+  if (!placed?.specId) return undefined;
+  const src = postsAround<Element & { src?: string }>(placed, 'str-dashboard')[0]?.src;
+  const published = publishedManifest(src);
+  return published && `${published}#${placed.specId}`;
+}
 
 /**
  * The post element and the posts around it, across shadow roots (a `StrPost` with `postType`
@@ -100,11 +117,8 @@ export function postPublishing(element: Element | undefined): PostPublishing | u
   }
   const format = postFormat(element);
   if (format !== undefined) found.format = format;
-  // A post type placed inline in a published dashboard: `<address>#<element id>` (#701, Q36)
-  const src = postsAround<Element & { src?: string }>(element, 'str-dashboard')[0]?.src;
-  const part = postsAround<Element & PostPublishing>(element)[0]?.specId;
-  const published = publishedManifest(src);
-  if (found.postType === undefined && part && published) found.postType = `${published}#${part}`;
+  const part = publishedPart(element, found.postType);
+  if (part) found.postType = part;
   // The page's group (`/host/space`, the reader's "Shared with" choice), when it is open here (#721)
   if (found.space === undefined) {
     const host = postsAround<Element & { host?: { space?: { id?: string } } }>(
@@ -133,6 +147,10 @@ function publishedManifest(ref: string | undefined): string | undefined {
 const manifestRefOf = (post: PostPublishing): string | undefined =>
   publishedManifest(post.postType) ?? manifestAddressOf(post);
 
+/** An AI filled in parts of it, now or in the version edited: the new one still has what it wrote */
+const hasAiParts = (post: PostPublishing, edited: SignedEvent | undefined): boolean =>
+  post.aiDraft === true || (edited !== undefined && isAiDraft(edited));
+
 /** A `StrPost`'s own settings for publishing */
 export function postSettings(post: PostPublishing | undefined): PublishSettings {
   if (!post) return {};
@@ -146,6 +164,7 @@ export function postSettings(post: PostPublishing | undefined): PublishSettings 
     // A new version of the post (the kind publishers' checks, Q23)
     ...(edited ? { editing: true } : {}),
     ...(post.extraTags ? { extraTags: post.extraTags } : {}),
+    ...(hasAiParts(post, edited) ? { aiDraft: true } : {}),
     // A published post type is linked (`a`); an app's own ids (previews, built-ins) aren't
     ...(manifestRefOf(post) ? { manifestRef: manifestRefOf(post) } : {}),
     // The device's advanced mode (any kind), as the composer read it
@@ -154,9 +173,17 @@ export function postSettings(post: PostPublishing | undefined): PublishSettings 
 }
 
 /** How a post signed later is built (its manifest aside) */
-const signLaterOptions = ({ replyTo, format, manifestRef, dTag, extraTags }: PublishRequest) => ({
+const signLaterOptions = ({
+  replyTo,
+  format,
+  manifestRef,
+  dTag,
+  extraTags,
+  aiDraft,
+}: PublishRequest) => ({
   selectedFormatId: format ?? '',
   ...(extraTags ? { extraTags } : {}),
+  ...(aiDraft ? { aiDraft } : {}),
   ...(manifestRef ? { manifestRef } : {}),
   ...(dTag ? { dTag } : {}),
   ...replyTo,
@@ -169,43 +196,67 @@ async function published(publisher: Publisher, request: PublishRequest) {
   return outcome;
 }
 
+/** Queues a post for its time or its uploads: signed now, or later for a file not yet signed for */
+async function queuePublish(
+  request: PublishRequest,
+  publisher: Publisher,
+  { space, sendAt }: { space: string; sendAt?: number }
+): Promise<Awaited<ReturnType<Publisher>> | QueuedOutcome> {
+  const pubkey = await signedInPubkey(undefined, true);
+  if (!pubkey) return { refused: { errors: {}, message: 'Sign in to publish' } };
+  const result = await publishOrQueue(
+    { space, replyToEventId: request.replyTo?.replyToEventId },
+    request.values,
+    pubkey,
+    () => published(publisher, request),
+    {
+      ...(sendAt !== undefined ? { sendAt } : {}),
+      signLater: {
+        manifest: request.post,
+        options: signLaterOptions(request),
+        ...(request.output ? { output: request.output } : {}),
+        relays: request.relays,
+      },
+    }
+  );
+  return result.queued
+    ? ({ ...result.published, queued: result.queued } satisfies QueuedOutcome)
+    : result.published;
+}
+
 /**
- * The publisher for a `StrPost`: in its private space, if any; else queued in the outbox when it
- * is timed or its files upload later (signed now, or later for a file not yet signed for); else
- * the app's
+ * The publisher for a `StrPost`: queued in the outbox when it is timed or its files upload later;
+ * else in its private space, if any, its files uploaded encrypted before (#790); else the app's
  */
 export function postPublisher(post: PostPublishing | undefined, fallback: Publisher): Publisher {
   const publisher = post?.publisher ?? fallback;
+  const sendAt = post?.sendAt;
   const space = composerSpace({
     space: post?.space,
     replyToEventId: post?.replyTo?.replyToEventId,
   });
-  return async (request) => {
-    const later = post?.sendAt !== undefined || deferredUploadsIn(request.values).length > 0;
-    if (!later) {
-      if (!space) return publisher(request);
-      return publishToSpace(spaceById(space), () => publisher(request));
-    }
-    const pubkey = await signedInPubkey(undefined, true);
-    if (!pubkey) return { refused: { errors: {}, message: 'Sign in to publish' } };
-    const { replyTo } = request;
-    const result = await publishOrQueue(
-      { space, replyToEventId: replyTo?.replyToEventId },
-      request.values,
-      pubkey,
-      () => published(publisher, request),
-      {
-        ...(post?.sendAt !== undefined ? { sendAt: post.sendAt } : {}),
-        signLater: {
-          manifest: request.post,
-          options: signLaterOptions(request),
-          ...(request.output ? { output: request.output } : {}),
-          relays: request.relays,
-        },
+  return async (asked) => {
+    // Refused before anything is uploaded: a space that isn't open, a set time, or test mode
+    const open = space ? spaceById(space) : undefined;
+    if (open && isDryRun()) return publishToSpace(open, () => publisher(asked));
+    if (open && sendAt !== undefined) throw new Error(DEFAULT_POST_MESSAGES.notLaterInSpace);
+    if (deferredUploadsIn(asked.values).some((d) => d.upload.atPublish))
+      asked.onStep?.(DEFAULT_POST_MESSAGES.uploading);
+    // A post signed later isn't built by `post.publisher` (an edit published as a comment): in a
+    // private space its files don't wait for Wi-Fi
+    const uploaded = await uploadWaiting(asked.values, {
+      encrypt: !!open,
+      all: !!open && !!post?.publisher,
+    });
+    const request = { ...asked, values: uploaded.values };
+    const publish = () => {
+      if (sendAt !== undefined || deferredUploadsIn(request.values).length > 0) {
+        return queuePublish(request, publisher, { space, sendAt });
       }
-    );
-    return result.queued
-      ? ({ ...result.published, queued: result.queued } satisfies QueuedOutcome)
-      : result.published;
+      return open ? publishToSpace(open, () => publisher(request)) : publisher(request);
+    };
+    const outcome = await publish();
+    if (!('refused' in outcome)) uploaded.published();
+    return outcome;
   };
 }

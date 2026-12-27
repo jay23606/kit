@@ -6,6 +6,10 @@ Links in stufftr, each shown the way its **rule** says:
 - a **QR code** (`bitcoin:`, `lightning:`, `nostr:` links);
 - a plain **link**.
 
+```bash
+npm install @stufftr/plugin-links
+```
+
 Every link has a ⋯ menu: QR code (full screen), Copy link, Share, Open.
 The rules are JSON, so apps and manifests add their own.
 Fields use it as a `StrLinks` element (`uiPlugin: 'links'` in the post; it was `@stufftr/plugin-embed`, `uiPlugin: 'embed'`).
@@ -142,3 +146,10 @@ It also registers `<str-embed>` as the link view (`registerView` with a `link` t
   - A Bandcamp page link gets a hint to paste the embed code instead.
 
 They take `messages` (`Partial<LinksMessages>`, defaults in `DEFAULT_LINKS_MESSAGES`) for translations.
+
+## `/react`
+
+- `StrLinksInput` (`<str-links-input>`, `onChange`): The input of a `StrLinks` field
+- `StrLinksView` (`<str-links-view>`): A `StrLinks` field’s value
+- `StrLink` (`<str-link>`): A link as a card with its preview
+- `StrEmbed` (`<str-embed>`): A link as its player

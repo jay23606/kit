@@ -23,9 +23,10 @@
  * (`.pubkey`). The fields attached to a text field (`attachTo`) show as a toolbar above it (their
  * plugins' buttons), with their completions and paste or drop handling; an attached field draws
  * no input of its own while composing, unless its plugin has its own buttons and it has a value
- * (the photos added) or it sits in a disclosure (`StrDisclosure`). Part `toolbar` too.
+ * (the photos added). Part `toolbar` too.
  */
 
+import { isWebUrl } from '@stufftr/core/helpers/url';
 import { isEmptyValue } from '@stufftr/core/helpers/values';
 import { fieldOptions, optionLabel } from '@stufftr/manifest/enumOptions';
 import { fieldDescription, fieldLabel } from '@stufftr/manifest/manifest';
@@ -44,6 +45,7 @@ import { renderEnumInput } from '../composerEnum';
 import { FIELD_ISSUES_EVENT, type FieldIssues, issuesOf } from './fieldIssues';
 import {
   attachedFields,
+  canEncryptFiles,
   type FieldPost,
   fieldPostOf,
   framesOf,
@@ -80,7 +82,8 @@ const customTag = (tag: string | undefined): string | undefined =>
 const shown = (value: unknown): string =>
   value === undefined || value === null ? '' : String(value);
 
-export { FIELD_ISSUES_EVENT } from './fieldIssues';
+/** Example input shown in an empty text or number input */
+const placeholder = (field: PostField) => field.metadata?.placeholder ?? nothing;
 
 /** Short code text after the label while composing (`metadata.hint`, Q39 on #691) */
 const labelHint = (field: PostField) => {
@@ -91,7 +94,8 @@ const labelHint = (field: PostField) => {
 };
 
 /** A text that is a web address and nothing else: shown as a link */
-const WEB_ADDRESS = /^https?:\/\/[^\s<>"]+$/i;
+const isAddressOnly = (value: unknown): value is string =>
+  isWebUrl(value) && !/[\s<>"]/.test(value);
 
 /** Whether an input's value is the one the frame has: both empty, or equal as JSON */
 const sameValue = (a: unknown, b: unknown): boolean =>
@@ -256,7 +260,7 @@ export class StrFieldFrame extends StrElement {
       const at = this._at;
       const uploadLater = at?.uploadLater ?? this._posts().some((post) => post.uploadLater);
       // The post too, for inputs that use other fields (the list field's `saveField`)
-      return staticHtml`<${tag} .value=${this.value} .field=${field} .error=${this.error} .uploadLater=${uploadLater}
+      return staticHtml`<${tag} .value=${this.value} .field=${field} .error=${this.error} .uploadLater=${uploadLater} .encryptFiles=${at?.encryptFiles ?? canEncryptFiles(this)}
         .manifest=${at?.post} .formData=${at?.values() ?? {}} .activeKinds=${at?.activeKinds ?? []} .pubkey=${at?.pubkey}></${tag}>`;
     }
     const id = `input-${field.id}`;
@@ -280,13 +284,16 @@ export class StrFieldFrame extends StrElement {
       case 'enum[]':
         return this._choices(field);
       default:
-        return html`<input id=${id} class="str-input" part="input" type="text" .value=${live(shown(this.value))} @change=${(
+        return html`<input id=${id} class="str-input" part="input" type="text" placeholder=${placeholder(field)} .value=${live(shown(this.value))} @input=${(
           e: Event
         ) => this._changed((e.target as HTMLInputElement).value)} />`;
     }
   }
 
-  /** A text: with the completions and paste or drop handling of the fields attached to it */
+  /**
+   * A text: with the completions and paste or drop handling of the fields attached to it. Kept as
+   * it's typed, not on leaving it: a pasted photo adds to the value, and a redraw shows the value
+   */
   _textarea(field: PostField, id: string): TemplateResult {
     const at = this._at;
     const completers = at ? textCompleters(at, field) : [];
@@ -295,11 +302,11 @@ export class StrFieldFrame extends StrElement {
     if (completers.length > 0) {
       // Loaded on first use: the element upgrades and takes the properties set before
       void import('../composerCompletion');
-      return html`<str-completing-textarea field-id=${id} part="input" .value=${shown(this.value)} .completers=${completers}
+      return html`<str-completing-textarea field-id=${id} part="input" placeholder=${placeholder(field)} .value=${shown(this.value)} .completers=${completers}
         .onInput=${(text: string) => this._changed(text)} .onPaste=${paste} .onDrop=${drop}></str-completing-textarea>`;
     }
-    return html`<textarea id=${id} class="str-input" part="input" .value=${live(shown(this.value))}
-      @change=${(e: Event) => this._changed((e.target as HTMLTextAreaElement).value)}
+    return html`<textarea id=${id} class="str-input" part="input" placeholder=${placeholder(field)} .value=${live(shown(this.value))}
+      @input=${(e: Event) => this._changed((e.target as HTMLTextAreaElement).value)}
       @paste=${(e: ClipboardEvent) => paste?.(e)}
       @drop=${(e: DragEvent) => drop?.(e)}
       @dragover=${(e: DragEvent) => (drop ? e.preventDefault() : undefined)}></textarea>`;
@@ -308,7 +315,7 @@ export class StrFieldFrame extends StrElement {
   /** A number's input: within the field's `minimum`, `maximum` and `step` */
   _number(field: PostField, id: string): TemplateResult {
     const { min, max, step } = numberLimits(field);
-    return html`<input id=${id} class="str-input" part="input" type="number" min=${min ?? nothing} max=${max ?? nothing} step=${step ?? nothing} .value=${live(shown(this.value))} @change=${(
+    return html`<input id=${id} class="str-input" part="input" type="number" placeholder=${placeholder(field)} min=${min ?? nothing} max=${max ?? nothing} step=${step ?? nothing} .value=${live(shown(this.value))} @change=${(
       e: Event
     ) => {
       const text = (e.target as HTMLInputElement).value.trim();
@@ -341,7 +348,7 @@ export class StrFieldFrame extends StrElement {
       const name = unsafeStatic(tag);
       return staticHtml`<${name} .value=${this.value} .field=${field} .isPublic=${inPublicPost(this)}></${name}>`;
     }
-    if (typeof this.value === 'string' && WEB_ADDRESS.test(this.value))
+    if (isAddressOnly(this.value))
       return html`<a class="value" href=${this.value} target="_blank" rel="noopener noreferrer nofollow">${this.value}</a>`;
     return html`<span class="value">${Array.isArray(this.value) ? this.value.join(', ') : shown(this.value)}</span>`;
   }

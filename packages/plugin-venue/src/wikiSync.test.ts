@@ -2,7 +2,10 @@ import type { Mock } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { configureVenuePlugin } from './googleEmbed';
 
-vi.mock('./osm', () => ({ fetchOsmElement: vi.fn() }));
+vi.mock('@stufftr/map', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@stufftr/map')>()),
+  fetchOsmElement: vi.fn(),
+}));
 vi.mock('@stufftr/signer', () => ({
   fetchEvents: vi.fn(),
   signEvent: vi.fn(async (event: object) => ({ ...event, id: 'new', pubkey: 'me', sig: 'sig' })),
@@ -16,10 +19,10 @@ vi.mock('@stufftr/wiki', async (importOriginal) => ({
 }));
 
 import { registerManifest } from '@stufftr/manifest/registered';
+import { fetchOsmElement } from '@stufftr/map';
 import { fetchEvents, signEvent } from '@stufftr/signer';
 import { checkEntityDTag, fetchEntityVersions } from '@stufftr/wiki';
 import { osm, venue, venueManifest } from './fixtures.testHelpers';
-import { fetchOsmElement } from './osm';
 import { syncsVenuePage } from './wikiEntity';
 import { syncVenueEntity } from './wikiSync';
 
@@ -156,7 +159,7 @@ describe('syncVenueEntity', () => {
     (fetchEntityVersions as Mock).mockResolvedValue([old]);
     (fetchOsmElement as Mock).mockResolvedValue(osm(5, { website: 'https://new.example' }));
     await sync(venue, field);
-    const event = (signEvent as Mock).mock.calls[0][0];
+    const event = (signEvent as Mock).mock.calls[0]?.[0];
     expect(event.content).toContain('Community text about the café.');
     expect(event.content).toContain('https://new.example');
     expect(event.tags).toContainEqual(['d', 'cafe-louvre-prague-venue']);

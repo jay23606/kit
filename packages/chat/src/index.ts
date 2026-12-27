@@ -27,6 +27,9 @@ export {
   viewPluginsOf,
   writesMarkdown,
 } from './chatForm';
+export { type ChatEntriesContext, chatActions, chatEntries } from './chatEntries';
+export { type ChatEntryTarget, chatEntryId, chatEntryTarget } from './chatEntryTarget';
+export { type ThreadAction, threadActions, threadChange } from './threadActions';
 export { withFiles } from './fileDrafts';
 export {
   FIELD_MESSAGE,
